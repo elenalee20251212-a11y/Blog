@@ -1,4 +1,6 @@
+@font-face { font-family: cmbx10; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmbx10.ttf'); font-display: swap; }
 @font-face { font-family: cmex10; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmex10.ttf'); font-display: swap; }
+@font-face { font-family: cmex7; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmex7.ttf'); font-display: swap; }
 @font-face { font-family: cmmi10; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmmi10.ttf'); font-display: swap; }
 @font-face { font-family: cmmi12; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmmi12.ttf'); font-display: swap; }
 @font-face { font-family: cmmi5; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmmi5.ttf'); font-display: swap; }
@@ -10,6 +12,9 @@
 @font-face { font-family: cmsy10; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmsy10.ttf'); font-display: swap; }
 @font-face { font-family: cmsy5; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmsy5.ttf'); font-display: swap; }
 @font-face { font-family: cmsy7; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/cmsy7.ttf'); font-display: swap; }
+@font-face { font-family: eufm10; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/eufm10.ttf'); font-display: swap; }
+@font-face { font-family: eufm5; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/eufm5.ttf'); font-display: swap; }
+@font-face { font-family: eufm7; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/eufm7.ttf'); font-display: swap; }
 @font-face { font-family: msbm10; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/msbm10.ttf'); font-display: swap; }
 @font-face { font-family: msbm5; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/msbm5.ttf'); font-display: swap; }
 @font-face { font-family: msbm7; src: url('../../../node_modules/node-tikzjax/css/bakoma/ttf/msbm7.ttf'); font-display: swap; }

@@ -137,7 +137,7 @@ $\rm{Ex.\ 3.17.\ }$ (a) 显然. (b) 只需证明非单点非空不可约闭子�
 
 (d) 定义. (e) 如b中讨论. (f) 显然 $t(X)$ 中任何不可约闭集 $t(Y)$ 都有generic point $Y$ . 如果 $X$ 是Zariski空间, 那么显然 $\alpha:x\mapsto \overline{\{ x \}}$ 是连续双射且是闭映射, 因此是同胚. 反过来 $\alpha$ 是同胚则显然 $X$ 是Zariski空间. $\square$
 
-$\rm{Ex.\ 3.18.\ }$ (a) 令 $\mathfrak{G}$ 为全体局部闭集有限并. 首先 $\mathfrak{G}$ 对有限交封闭, 事实上局部闭集 $U\cap C$ 的交仍然局部闭, 因此$$\left( \bigsqcup_{i=1}^n L_i \right) \cap \left( \bigsqcup_{j=1}^m M_j \right) = \bigsqcup_{i=1}^n \bigsqcup_{j=1}^m (L_i \cap M_j)$$仍然属于 $\mathfrak{G}$ . 其次 $\mathfrak{G}$ 对补集封闭. 对闭集交开集, $(U \cap C)^c = U^c \cup C^c=U^c\sqcup (C^c\cap U)$ 是局部闭集的并, 从而对 $\bigsqcup_{i=1}^n L_i\in  \mathfrak{G}$  , 取补集得到 $\bigcap L_i^c$  , $L_i^c$ 是 $\mathfrak{G}$ 中元素有限交从而属于 $\mathfrak{G}$ . 进而由于 $X\cup Y=X\sqcup (X^c\cap Y)$ , $\mathfrak{G}$ 对有限并封闭. 
+$\rm{Ex.\ 3.18.\ }$ (a) 令 $\mathfrak{G}$ 为全体局部闭集有限无交并. 首先 $\mathfrak{G}$ 对有限交封闭, 事实上局部闭集 $U\cap C$ 的交仍然局部闭, 因此$$\left( \bigsqcup_{i=1}^n L_i \right) \cap \left( \bigsqcup_{j=1}^m M_j \right) = \bigsqcup_{i=1}^n \bigsqcup_{j=1}^m (L_i \cap M_j)$$仍然属于 $\mathfrak{G}$ . 其次 $\mathfrak{G}$ 对补集封闭. 对闭集交开集, $(U \cap C)^c = U^c \cup C^c=U^c\sqcup (C^c\cap U)$ 是局部闭集的并, 从而对 $\bigsqcup_{i=1}^n L_i\in  \mathfrak{G}$  , 取补集得到 $\bigcap L_i^c$  , $L_i^c$ 是 $\mathfrak{G}$ 中元素有限交从而属于 $\mathfrak{G}$ . 进而由于 $X\cup Y=X\sqcup (X^c\cap Y)$ , $\mathfrak{G}$ 对有限并封闭. 
 
 或者另一个方法 (好像没什么意义..): 对局部闭集的有限并 $(O_1 \cap C_1)\cup \cdots \cup (O_n\cap C_n)$ , 它的补集具有 $(O_1\cup C_1)\cap \cdots\cap (O_n\cup C_n)$ 形式, 由交对并的分配律和开闭集对有限交的封闭性, 它具有开集与闭集的交的有限并形式, 因此仍然是局部闭集的有限并. 因此constructible sets都是局部闭集的有限并. 此外, 局部闭集的有限并对差集封闭, 具体来说 $(O_1\cap C_1)\backslash(O_2\cap C_2)=(O_1\cap C_1)\cap (O_2^c\cup C_2^c)$  具有两个局部闭集的并形式, 因此局部闭集的有限并都等于局部闭集的有限无交并.
 

@@ -9,25 +9,30 @@ import {
   ARTICLE_ROOT,
   CATEGORY_ROOT,
   CONTENT_ROOT,
+  foldPath,
+  getContentStore,
+  isPathInsideDirectory,
+  posixPath,
   readAllArticles,
   readCategoryDefinitions,
   readSite,
-  SITE_CONFIG_PATH,
-  SITE_ROOT
+  SITE_ROOT,
+  SLUG_ID_RE
 } from './site-lib.mjs'
-import { findInternalReferences, replaceReferencesToMovedFile, resolvedReference } from './internal-references.mjs'
+import { transformMarkdownOutsideCode } from './markdown-utils.mjs'
+import { rewriteReferencesForMove } from './internal-references.mjs'
+import { renameWithRetry, sleepMs, withWriteLock, writeFileAtomic } from './fs-utils.mjs'
 
-const ID_RE = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/
+const ID_RE = SLUG_ID_RE
+const WINDOWS_RESERVED_NAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
 const CHECK_SCRIPT = path.join(SITE_ROOT, 'scripts', 'check-content.mjs')
 const TRASH_ROOT = path.join(SITE_ROOT, '.trash')
-const DRAFT_ROOT = path.join(CONTENT_ROOT, 'drafts')
 const ARTICLE_ROUTES_FILE = path.join(ARTICLE_ROOT, '[__article_page]', 'version.mjs')
 const CATEGORY_ROUTES_FILE = path.join(CATEGORY_ROOT, '[__category_path]', 'version.mjs')
 const ARTICLE_PATHS_FILE = path.join(ARTICLE_ROOT, '[__article_page]', 'index.paths.mjs')
 const CATEGORY_PATHS_FILE = path.join(CATEGORY_ROOT, '[__category_path]', 'index.paths.mjs')
 const ARTICLE_TEMPLATE_FILE = path.join(SITE_ROOT, 'scaffolds', 'article.md')
-const DRAFT_TEMPLATE_FILE = path.join(SITE_ROOT, 'scaffolds', 'draft.md')
-const CATEGORY_TEMPLATE_FILE = path.join(SITE_ROOT, 'scaffolds', 'category.md')
+const TRASH_META_FILE = '.trash-meta.json'
 let pendingDevNotification = Promise.resolve()
 
 function fail(message) {
@@ -46,8 +51,38 @@ function validateId(id, label = '名称') {
   if (!ID_RE.test(id)) fail(`${label}只能使用英文字母、数字和短横线：${id}`)
 }
 
+function normalizeGroupPath(rawGroup) {
+  const cleaned = String(rawGroup ?? '').trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (!cleaned || cleaned === '.') return ''
+  const parts = cleaned.split('/').filter(Boolean)
+  for (const part of parts) {
+    if (
+      part === '.'
+      || part === '..'
+      || part.includes('[')
+      || part.includes(']')
+      || /[<>:"|?*]/.test(part)
+      || /[. ]$/.test(part)
+      || WINDOWS_RESERVED_NAME_RE.test(part)
+    ) {
+      fail(`本地分组目录名无效：${rawGroup}`)
+    }
+  }
+  return parts.join('/')
+}
+
+function parseArticleTarget(rawTarget) {
+  const normalized = String(rawTarget ?? '').trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (!normalized) fail('缺少文章文件名。')
+  const parts = normalized.split('/').filter(Boolean)
+  const id = parts.at(-1) ?? ''
+  const group = normalizeGroupPath(parts.slice(0, -1).join('/'))
+  validateId(id, '文章文件名')
+  return { id, group }
+}
+
 function equalPathIgnoringCase(left, right) {
-  return path.resolve(left).toLocaleLowerCase('en-US') === path.resolve(right).toLocaleLowerCase('en-US')
+  return foldPath(left) === foldPath(right)
 }
 
 function conflictingId(items, id, excluded = '') {
@@ -56,17 +91,9 @@ function conflictingId(items, id, excluded = '') {
 }
 
 function ensureArticleIdAvailable(id, excluded = '') {
-  const ids = readAllArticles().map((article) => article.id)
+  const ids = readAllArticles({ includeDrafts: true, refresh: true }).map((article) => article.id)
   const conflict = conflictingId(ids, id, excluded)
   if (conflict) fail(`文章文件名与现有文章冲突：${id} 与 ${conflict}。项目不允许仅大小写不同的两个名称。`)
-}
-
-function namedArticleFile(id) {
-  return path.join(ARTICLE_ROOT, id, `${id}.md`)
-}
-
-function namedDraftFile(id) {
-  return path.join(DRAFT_ROOT, id, `${id}.md`)
 }
 
 function collectMarkdown(root) {
@@ -74,97 +101,128 @@ function collectMarkdown(root) {
   if (!fs.existsSync(root)) return result
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const file = path.join(root, entry.name)
-    if (entry.isDirectory()) result.push(...collectMarkdown(file))
-    else if (entry.isFile() && entry.name.endsWith('.md')) result.push(file)
+    if (entry.isDirectory()) {
+      if (entry.name.includes('[')) continue
+      result.push(...collectMarkdown(file))
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      result.push(file)
+    }
   }
   return result
 }
 
 function replaceSetting(source, key, value) {
-  const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---/)
+  const match = source.match(/^(\uFEFF?)---\r?\n([\s\S]*?)\r?\n---/)
   if (!match) fail(`文件缺少开头设置区，无法修改 ${key}`)
+  const bom = match[1]
   const line = `${key}: ${value}`
   const keyPattern = new RegExp(`^${key}:.*$`, 'm')
-  const header = keyPattern.test(match[1])
-    ? match[1].replace(keyPattern, line)
-    : `${match[1]}\n${line}`
-  return source.replace(match[0], `---\n${header}\n---`)
+  const header = keyPattern.test(match[2])
+    ? match[2].replace(keyPattern, () => line)
+    : `${match[2]}\n${line}`
+  return `${bom}---\n${header}\n---${source.slice(match[0].length)}`
 }
 
-function replaceFirstHeading(source, title) {
-  const end = source.indexOf('\n---', 3)
-  if (end < 0) return source
-  const bodyStart = source.indexOf('\n', end + 4)
-  const head = source.slice(0, bodyStart + 1)
-  const body = source.slice(bodyStart + 1)
-  return head + (body.match(/^# .+$/m) ? body.replace(/^# .+$/m, `# ${title}`) : body)
+function removeSetting(source, key) {
+  const match = source.match(/^(\uFEFF?)---\r?\n([\s\S]*?)\r?\n---/)
+  if (!match) return source
+  const bom = match[1]
+  const keyPattern = new RegExp(`^${key}:.*(?:\\r?\\n|$)`, 'm')
+  const header = match[2].replace(keyPattern, '').replace(/\r?\n$/, '')
+  return `${bom}---\n${header}\n---${source.slice(match[0].length)}`
 }
 
 class Transaction {
   constructor() {
     this.undo = []
+    this.rolledBack = false
   }
 
   mkdir(directory) {
-    if (fs.existsSync(directory)) return
-    fs.mkdirSync(directory, { recursive: true })
-    this.undo.push(() => {
-      if (fs.existsSync(directory) && fs.readdirSync(directory).length === 0) fs.rmdirSync(directory)
-    })
+    const resolved = path.resolve(directory)
+    if (fs.existsSync(resolved)) return
+    const toCreate = []
+    let cursor = resolved
+    while (cursor && !fs.existsSync(cursor)) {
+      toCreate.push(cursor)
+      const parent = path.dirname(cursor)
+      if (parent === cursor) break
+      cursor = parent
+    }
+    for (const dir of toCreate.reverse()) {
+      this.undo.push(() => {
+        if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir)
+      })
+      fs.mkdirSync(dir)
+    }
   }
 
   write(file, content) {
     const existed = fs.existsSync(file)
     const before = existed ? fs.readFileSync(file) : null
-    fs.writeFileSync(file, content, 'utf8')
+    // 先登记回滚再原子写文件，确保写入中途失败时也能恢复原文件。
     this.undo.push(() => {
-      if (existed) fs.writeFileSync(file, before)
+      if (existed) writeFileAtomic(file, before)
       else if (fs.existsSync(file)) fs.unlinkSync(file)
     })
+    writeFileAtomic(file, content, 'utf8')
+  }
+
+  removeFile(file) {
+    if (!fs.existsSync(file)) return
+    const before = fs.readFileSync(file)
+    this.undo.push(() => {
+      writeFileAtomic(file, before)
+    })
+    fs.unlinkSync(file)
   }
 
   move(source, target) {
-    fs.mkdirSync(path.dirname(target), { recursive: true })
+    this.mkdir(path.dirname(target))
     const caseOnly = source !== target && equalPathIgnoringCase(source, target)
     const temporary = caseOnly
       ? path.join(path.dirname(source), `.case-rename-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`)
       : ''
-    if (caseOnly) this.renameWithRetry(source, temporary)
+    this.undo.push(() => {
+      if (caseOnly) {
+        if (temporary && fs.existsSync(temporary) && !fs.existsSync(source)) {
+          renameWithRetry(temporary, source)
+          return
+        }
+        if (!fs.existsSync(target)) return
+        const undoTemporary = `${temporary}-undo`
+        renameWithRetry(target, undoTemporary)
+        renameWithRetry(undoTemporary, source)
+        return
+      }
+      if (fs.existsSync(target) && !fs.existsSync(source)) renameWithRetry(target, source)
+    })
+    if (caseOnly) renameWithRetry(source, temporary)
     const actualSource = temporary || source
     try {
-      this.renameWithRetry(actualSource, target)
+      renameWithRetry(actualSource, target)
     } catch (error) {
-      if (temporary && fs.existsSync(temporary)) this.renameWithRetry(temporary, source)
+      if (temporary && fs.existsSync(temporary) && !fs.existsSync(source)) {
+        renameWithRetry(temporary, source)
+      }
       throw error
     }
-    this.undo.push(() => {
-      if (!fs.existsSync(target)) return
-      if (!caseOnly) return fs.renameSync(target, source)
-      const undoTemporary = `${temporary}-undo`
-      this.renameWithRetry(target, undoTemporary)
-      this.renameWithRetry(undoTemporary, source)
-    })
-  }
-
-  renameWithRetry(source, target) {
-    let lastError
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      try {
-        fs.renameSync(source, target)
-        lastError = null
-        break
-      } catch (error) {
-        lastError = error
-        if (!['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
-      }
-    }
-    if (lastError) throw lastError
   }
 
   rollback() {
+    if (this.rolledBack) return
+    this.rolledBack = true
+    const errors = []
     for (const action of [...this.undo].reverse()) {
-      try { action() } catch {}
+      try {
+        action()
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : String(error))
+      }
+    }
+    this.undo = []
+    if (errors.length) {
+      throw new Error(`回滚过程中出现错误：${errors.join('；')}`)
     }
   }
 }
@@ -180,13 +238,14 @@ function runContentCheck(transaction) {
     const details = [result.stdout, result.stderr].filter(Boolean).join('\n').trim()
     fail(`操作没有通过内容检查，已经恢复原文件。\n${details}`)
   }
+  getContentStore({ refresh: true, persist: true })
   if (result.stderr.trim()) process.stderr.write(result.stderr)
   process.stdout.write(result.stdout)
   const now = new Date()
   for (const file of [ARTICLE_PATHS_FILE, CATEGORY_PATHS_FILE]) {
     if (fs.existsSync(file)) fs.utimesSync(file, now, now)
   }
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60)
+  sleepMs(60)
   const dependencyTime = new Date()
   for (const file of [ARTICLE_ROUTES_FILE, CATEGORY_ROUTES_FILE]) {
     if (fs.existsSync(file)) fs.utimesSync(file, dependencyTime, dependencyTime)
@@ -197,15 +256,43 @@ function runContentCheck(transaction) {
     .catch(() => null)
 }
 
-function applyLinkReplacement(transaction, oldRoute, newRoute, movedTargets = [], sourceMoves = new Map()) {
+function collectFilesInDirectory(root) {
+  const files = []
+  if (!fs.existsSync(root)) return files
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name)
+    if (entry.isDirectory()) files.push(...collectFilesInDirectory(full))
+    else if (entry.isFile()) files.push(full)
+  }
+  return files
+}
+
+function buildBundleMoveMaps(oldDirectory, newDirectory, renamedMainFiles = null) {
+  const movedTargetMap = new Map()
+  const sourceMoves = new Map()
+  for (const newFile of collectFilesInDirectory(newDirectory)) {
+    let relative = path.relative(newDirectory, newFile)
+    if (renamedMainFiles && foldPath(newFile) === foldPath(renamedMainFiles.newFile)) {
+      movedTargetMap.set(foldPath(renamedMainFiles.oldFile), renamedMainFiles.newFile)
+      sourceMoves.set(foldPath(renamedMainFiles.newFile), renamedMainFiles.oldFile)
+      continue
+    }
+    const oldFile = path.join(oldDirectory, relative)
+    movedTargetMap.set(foldPath(oldFile), newFile)
+    sourceMoves.set(foldPath(newFile), oldFile)
+  }
+  return { movedTargetMap, sourceMoves }
+}
+
+function applyLinkReplacement(transaction, oldRoute, newRoute, movedTargetMap = new Map(), sourceMoves = new Map()) {
   let changed = 0
   for (const file of collectMarkdown(CONTENT_ROOT)) {
     const before = fs.readFileSync(file, 'utf8')
-    let after = before.split(oldRoute).join(newRoute)
-    const previousSource = sourceMoves.get(path.resolve(file)) ?? file
-    for (const [oldTarget, newTarget] of movedTargets) {
-      after = replaceReferencesToMovedFile(after, previousSource, oldTarget, newTarget, SITE_ROOT, {}, file)
-    }
+    let after = oldRoute && newRoute && oldRoute !== newRoute
+      ? transformMarkdownOutsideCode(before, (chunk) => chunk.split(oldRoute).join(newRoute))
+      : before
+    const previousSource = sourceMoves.get(foldPath(file)) ?? file
+    after = rewriteReferencesForMove(after, previousSource, file, movedTargetMap, SITE_ROOT)
     if (after !== before) {
       transaction.write(file, after)
       changed += 1
@@ -214,28 +301,14 @@ function applyLinkReplacement(transaction, oldRoute, newRoute, movedTargets = []
   return changed
 }
 
-function inboundLinks(route, excludedDirectory = '', targetFile = '') {
-  const matches = []
-  for (const file of collectMarkdown(CONTENT_ROOT)) {
-    if (excludedDirectory && path.resolve(file).startsWith(path.resolve(excludedDirectory) + path.sep)) continue
-    const markdown = fs.readFileSync(file, 'utf8')
-    const hasInternalReference = targetFile && findInternalReferences(markdown).some((reference) => {
-      const resolved = resolvedReference(reference, file, SITE_ROOT)
-      return equalPathIgnoringCase(resolved.targetFile, targetFile)
-    })
-    if (markdown.includes(route) || hasInternalReference) matches.push(path.relative(SITE_ROOT, file))
-  }
-  return matches
-}
-
 function articleById(id) {
-  const article = readAllArticles().find((item) => item.id === id)
+  const article = getContentStore({ refresh: true }).getArticle(id)
   if (!article) fail(`找不到文章：${id}`)
   return article
 }
 
 function categoryByPath(categoryPath) {
-  const taxonomy = readCategoryDefinitions()
+  const taxonomy = readCategoryDefinitions({ refresh: true })
   const category = taxonomy.byPath.get(categoryPath)
   if (!category) fail(`找不到分类：${categoryPath}`)
   return { category, taxonomy }
@@ -249,165 +322,89 @@ function defaultCategoryPath() {
   return categoryPath
 }
 
-function replaceDefaultCategory(source, categoryPath) {
-  if (!/^[A-Za-z0-9/-]+$/.test(categoryPath)) fail(`默认分类路径格式错误：${categoryPath}`)
-  const replaced = source.replace(/(^\s*defaultCategory:\s*)[^\r\n]+/m, `$1${categoryPath}`)
-  if (replaced === source) fail('site.yml 中找不到 content.defaultCategory。')
-  return replaced
+function articleTemplate({ title, id, category, tags, date, draft = false }) {
+  const tagBlock = tags.length ? `tags:\n${tags.map((tag) => `  - ${yamlString(tag)}`).join('\n')}\n` : ''
+  let content = fs.readFileSync(ARTICLE_TEMPLATE_FILE, 'utf8')
+    .replaceAll('{{title}}', () => yamlString(title))
+    .replaceAll('{{date}}', () => date)
+    .replaceAll('{{tags}}', () => tagBlock)
+    .replaceAll('{{articleId}}', () => id)
+    .replaceAll('{{category}}', () => category)
+  if (draft) content = replaceSetting(content, 'draft', 'true')
+  return content
 }
 
-function articleTemplate({ title, id, category, tags, date }) {
-  const tagBlock = tags.length ? `tags:\n${tags.map((tag) => `  - ${tag}`).join('\n')}\n` : ''
-  return fs.readFileSync(ARTICLE_TEMPLATE_FILE, 'utf8')
-    .replaceAll('{{title}}', yamlString(title))
-    .replaceAll('{{date}}', date)
-    .replaceAll('{{tags}}', tagBlock)
-    .replaceAll('{{articleId}}', id)
-    .replaceAll('{{category}}', category)
+function ensureGroupingDirectorySafe(group) {
+  if (!group) return ARTICLE_ROOT
+  let cursor = ARTICLE_ROOT
+  for (const segment of group.split('/')) {
+    cursor = path.join(cursor, segment)
+    const bundleFile = path.join(cursor, `${segment}.md`)
+    if (fs.existsSync(bundleFile)) {
+      fail(`分组路径经过现有文章文件夹 ${segment}，不能在文章文件夹内部新建文章。`)
+    }
+  }
+  if (!isPathInsideDirectory(ARTICLE_ROOT, cursor)) fail(`分组路径越出文章根目录：${group}`)
+  return cursor
 }
 
-function draftTemplate({ title, id, tags, date }) {
-  const tagBlock = tags.length ? `tags:\n${tags.map((tag) => `  - ${tag}`).join('\n')}\n` : ''
-  return fs.readFileSync(DRAFT_TEMPLATE_FILE, 'utf8')
-    .replaceAll('{{title}}', yamlString(title))
-    .replaceAll('{{date}}', date)
-    .replaceAll('{{tags}}', tagBlock)
-    .replaceAll('{{draftId}}', id)
-}
-
-function categoryTemplate({ title, category, order, description }) {
-  return fs.readFileSync(CATEGORY_TEMPLATE_FILE, 'utf8')
-    .replaceAll('{{titleYaml}}', yamlString(title))
-    .replaceAll('{{title}}', title)
-    .replaceAll('{{category}}', category)
-    .replaceAll('{{order}}', String(order))
-    .replaceAll('{{description}}', description || '<!-- 在这里填写分类说明。 -->')
-}
-
-function createArticle({ title, id, category, tags = [], date = today() }) {
+function createArticle({ title, id, group = '', category, tags = [], date = today(), draft = false }) {
   validateId(id, '文章文件名')
   ensureArticleIdAvailable(id)
   const { category: target } = categoryByPath(category)
   if (target.depth !== 3) fail('文章只能放入第三级分类。')
-  const directory = path.join(ARTICLE_ROOT, id)
-  const file = namedArticleFile(id)
-  if (fs.existsSync(directory)) fail(`文章已经存在：${id}`)
+  const parentDirectory = ensureGroupingDirectorySafe(group)
+  const directory = path.join(parentDirectory, id)
+  const file = path.join(directory, `${id}.md`)
+  if (fs.existsSync(directory)) fail(`目标目录已经存在：${posixPath(path.relative(SITE_ROOT, directory))}`)
   const transaction = new Transaction()
   try {
     transaction.mkdir(directory)
-    transaction.write(file, articleTemplate({ title, id, category, tags, date }))
+    transaction.write(file, articleTemplate({ title, id, category, tags, date, draft }))
     runContentCheck(transaction)
   } catch (error) {
     transaction.rollback()
     throw error
   }
-  console.log(`\n文章已建立：${path.relative(SITE_ROOT, file)}`)
-  console.log(`本地网址：http://127.0.0.1:5173/articles/${id}/`)
-}
-
-function createDraft({ title, id, tags = [], date = today() }) {
-  validateId(id, '草稿文件名')
-  ensureArticleIdAvailable(id)
-  const directory = path.join(DRAFT_ROOT, id)
-  const file = namedDraftFile(id)
-  if (fs.existsSync(directory) || fs.existsSync(path.join(ARTICLE_ROOT, id))) fail(`草稿或文章已经存在：${id}`)
-  const transaction = new Transaction()
-  try {
-    transaction.mkdir(directory)
-    transaction.write(file, draftTemplate({ title, id, tags, date }))
-  } catch (error) {
-    transaction.rollback()
-    throw error
+  console.log(`\n${draft ? '草稿' : '文章'}已建立：${posixPath(path.relative(SITE_ROOT, file))}`)
+  if (draft) {
+    console.log('已标记 draft: true，不会出现在公开网页或搜索中；删掉该行或执行 publish 即可发布。')
+  } else {
+    console.log(`本地网址：http://127.0.0.1:5173/articles/${id}/`)
   }
-  console.log(`\n草稿已建立：${path.relative(SITE_ROOT, file)}`)
-  console.log('草稿不会出现在本地网站或正式构建中。')
-}
-
-function readDraft(id) {
-  validateId(id, '草稿文件名')
-  const file = namedDraftFile(id)
-  if (!fs.existsSync(file)) fail(`找不到草稿：${id}`)
-  const parsed = matter(fs.readFileSync(file, 'utf8'))
-  if (String(parsed.data.draftId ?? '') !== id) fail(`草稿中的 draftId 必须与文件名相同：${file}`)
-  if (!String(parsed.data.title ?? '').trim()) fail(`草稿缺少标题：${file}`)
-  return { file, parsed }
 }
 
 function printDrafts() {
-  if (!fs.existsSync(DRAFT_ROOT)) return console.log('没有草稿。')
-  const directories = fs.readdirSync(DRAFT_ROOT, { withFileTypes: true }).filter((entry) => entry.isDirectory())
-  const drafts = directories.map((entry) => {
-    try {
-      const draft = readDraft(entry.name)
-      return { id: entry.name, title: String(draft.parsed.data.title) }
-    } catch (error) {
-      return { id: entry.name, title: `文件有误：${error.message}` }
-    }
-  })
-  if (!drafts.length) return console.log('没有草稿。')
-  for (const draft of drafts) console.log(`${draft.title}  [${draft.id}]`)
+  const drafts = getContentStore({ refresh: true }).draftArticles
+  if (!drafts.length) {
+    console.log('没有草稿。')
+    return
+  }
+  for (const draft of drafts) {
+    console.log(`${String(draft.frontmatter.title ?? draft.id)}  [${draft.id}]  (${draft.frontmatter.category})  ${draft.relativeFile}`)
+  }
 }
 
 function publishDraft({ id, category }) {
-  const draft = readDraft(id)
-  const { category: targetCategory } = categoryByPath(category)
-  if (targetCategory.depth !== 3) fail('文章只能发布到第三级分类。')
-  const targetDirectory = path.join(ARTICLE_ROOT, id)
-  if (fs.existsSync(targetDirectory)) fail(`同名文章已经存在：${id}`)
-  const sourceDirectory = path.dirname(draft.file)
+  const existing = getContentStore({ refresh: true }).getArticle(id)
+  if (!existing) fail(`找不到草稿：${id}`)
+  if (!existing.draft) fail(`文章 ${id} 已经是公开状态（未标记 draft: true）。`)
+  let source = removeSetting(fs.readFileSync(existing.file, 'utf8'), 'draft')
+  if (category) {
+    const { category: targetCategory } = categoryByPath(category)
+    if (targetCategory.depth !== 3) fail('文章只能归入第三级分类。')
+    source = replaceSetting(source, 'category', category)
+  }
   const transaction = new Transaction()
   try {
-    transaction.move(sourceDirectory, targetDirectory)
-    const movedDraftFile = path.join(targetDirectory, `${id}.md`)
-    let source = fs.readFileSync(movedDraftFile, 'utf8')
-    source = source.replace(/^draftId:.*\r?\n/m, '')
-    source = replaceSetting(source, 'articleId', id)
-    source = replaceSetting(source, 'category', category)
-    transaction.write(movedDraftFile, source)
+    transaction.write(existing.file, source)
     runContentCheck(transaction)
   } catch (error) {
     transaction.rollback()
     throw error
   }
-  console.log(`\n草稿已发布：content${path.sep}articles${path.sep}${id}${path.sep}${id}.md`)
+  console.log(`\n草稿已发布：${existing.relativeFile}`)
   console.log(`本地网址：http://127.0.0.1:5173/articles/${id}/`)
-}
-
-function removeDraft({ id, confirmed }) {
-  const draft = readDraft(id)
-  if (!confirmed) fail(`移除草稿需要确认。再次运行 node blog.mjs discard ${id} --yes 可以确认该操作。`)
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const trash = path.join(TRASH_ROOT, 'drafts', `${id}-${stamp}`)
-  const transaction = new Transaction()
-  transaction.move(path.dirname(draft.file), trash)
-  console.log(`\n草稿已移入可恢复目录：${path.relative(SITE_ROOT, trash)}`)
-}
-
-function moveArticle({ id, category }) {
-  const article = articleById(id)
-  const { category: target } = categoryByPath(category)
-  if (target.depth !== 3) fail('文章只能放入第三级分类。')
-  const before = fs.readFileSync(article.file, 'utf8')
-  if (String(article.frontmatter.category) === category) fail('文章已经在这个分类中。')
-  let after = replaceSetting(before, 'category', category)
-  const currentOrder = Number(article.frontmatter.order)
-  let adjustedOrder = null
-  if (Number.isInteger(currentOrder)) {
-    const used = readAllArticles()
-      .filter((item) => item.id !== id && String(item.frontmatter.category) === category)
-      .map((item) => Number(item.frontmatter.order))
-      .filter(Number.isInteger)
-    if (used.includes(currentOrder)) {
-      adjustedOrder = Math.max(0, ...used) + 1
-      after = replaceSetting(after, 'order', adjustedOrder)
-    }
-  }
-  const transaction = new Transaction()
-  transaction.write(article.file, after)
-  runContentCheck(transaction)
-  console.log(`\n文章分类已修改：${id} → ${category}`)
-  console.log('文章文件、图片和网址均未移动。')
-  if (adjustedOrder) console.log(`原顺序与目标分类重复，已自动改为 ${adjustedOrder}。`)
 }
 
 function renameArticle({ id, newId }) {
@@ -416,8 +413,11 @@ function renameArticle({ id, newId }) {
   if (id === newId) fail('新文章文件名与原名相同。')
   ensureArticleIdAvailable(newId, id)
   const oldDirectory = path.dirname(article.file)
-  const newDirectory = path.join(ARTICLE_ROOT, newId)
-  if (fs.existsSync(newDirectory) && !equalPathIgnoringCase(oldDirectory, newDirectory)) fail(`目标文章已经存在：${newId}`)
+  const parentDirectory = path.dirname(oldDirectory)
+  const newDirectory = path.join(parentDirectory, newId)
+  if (fs.existsSync(newDirectory) && !equalPathIgnoringCase(oldDirectory, newDirectory)) {
+    fail(`目标目录已经存在：${posixPath(path.relative(SITE_ROOT, newDirectory))}`)
+  }
   const transaction = new Transaction()
   try {
     transaction.move(oldDirectory, newDirectory)
@@ -425,16 +425,53 @@ function renameArticle({ id, newId }) {
     const newFile = path.join(newDirectory, `${newId}.md`)
     transaction.move(movedOldFile, newFile)
     transaction.write(newFile, replaceSetting(fs.readFileSync(newFile, 'utf8'), 'articleId', newId))
+    const { movedTargetMap, sourceMoves } = buildBundleMoveMaps(oldDirectory, newDirectory, { oldFile: article.file, newFile })
     const links = applyLinkReplacement(
       transaction,
       `/articles/${id}/`,
       `/articles/${newId}/`,
-      [[article.file, newFile]],
-      new Map([[path.resolve(newFile), article.file]])
+      movedTargetMap,
+      sourceMoves
     )
     runContentCheck(transaction)
     console.log(`\n文章已重命名：${id} → ${newId}`)
-    console.log(`已更新 ${links} 个包含旧文章网址的 Markdown 文件。`)
+    console.log(`位置：${posixPath(path.relative(SITE_ROOT, newFile))}`)
+    console.log(`已更新 ${links} 个包含相关引用的 Markdown 文件。`)
+  } catch (error) {
+    transaction.rollback()
+    throw error
+  }
+}
+
+function groupArticle({ id, group }) {
+  const article = articleById(id)
+  const normalizedGroup = normalizeGroupPath(group)
+  const oldDirectory = path.dirname(article.file)
+  const targetParent = ensureGroupingDirectorySafe(normalizedGroup)
+  const newDirectory = path.join(targetParent, id)
+  if (equalPathIgnoringCase(oldDirectory, newDirectory)) {
+    console.log(`文章 ${id} 已经在目标位置：${article.relativeFile}`)
+    return
+  }
+  if (fs.existsSync(newDirectory)) {
+    fail(`目标目录已经存在：${posixPath(path.relative(SITE_ROOT, newDirectory))}`)
+  }
+  const newFile = path.join(newDirectory, `${id}.md`)
+  const transaction = new Transaction()
+  try {
+    transaction.move(oldDirectory, newDirectory)
+    const { movedTargetMap, sourceMoves } = buildBundleMoveMaps(oldDirectory, newDirectory)
+    const links = applyLinkReplacement(
+      transaction,
+      '',
+      '',
+      movedTargetMap,
+      sourceMoves
+    )
+    runContentCheck(transaction)
+    console.log(`\n文章已整理到本地分组：${posixPath(path.relative(SITE_ROOT, newFile))}`)
+    console.log(`网页网址保持不变：/articles/${id}/`)
+    console.log(`已自动更新 ${links} 个 Markdown 文件中的相对引用。`)
   } catch (error) {
     transaction.rollback()
     throw error
@@ -442,270 +479,26 @@ function renameArticle({ id, newId }) {
 }
 
 function removeArticle({ id, confirmed }) {
+  const store = getContentStore({ refresh: true })
   const article = articleById(id)
-  const route = `/articles/${id}/`
-  const links = inboundLinks(route, path.dirname(article.file), article.file)
+  const links = store.findBacklinks(article.file, article.route, path.dirname(article.file))
   if (links.length) console.log(`移除后，以下文件中的引用会指向不存在的页面：\n${links.map((file) => `- ${file}`).join('\n')}`)
   if (!confirmed) fail(`移除文章需要确认。再次运行 node blog.mjs remove ${id} --yes 可以确认该操作。`)
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const trash = path.join(TRASH_ROOT, 'articles', `${id}-${stamp}`)
   const transaction = new Transaction()
-  transaction.move(path.dirname(article.file), trash)
-  runContentCheck(transaction)
-  console.log(`\n文章已移入可恢复目录：${path.relative(SITE_ROOT, trash)}`)
-}
-
-function nextOrder(parentPath) {
-  const { definitions } = readCategoryDefinitions()
-  const orders = definitions.filter((item) => item.parentPath === parentPath).map((item) => item.order)
-  return Math.max(0, ...orders.filter(Number.isFinite)) + 1
-}
-
-function createCategory({ parent, id, title, description = '' }) {
-  validateId(id, '分类文件名')
-  const { category: parentCategory } = categoryByPath(parent)
-  if (parentCategory.depth !== 2) fail('这个命令只能在现有二级分类下建立三级分类。需要同时建立一级分类和二级分类时，请使用 category branch。')
-  const categoryPath = `${parent}/${id}`
-  const directory = path.join(CATEGORY_ROOT, ...categoryPath.split('/'))
-  const file = path.join(directory, `${id}.md`)
-  if (fs.existsSync(directory)) fail(`分类已经存在：${categoryPath}`)
-  const order = nextOrder(parent)
-  const transaction = new Transaction()
-  transaction.mkdir(directory)
-  transaction.write(file, categoryTemplate({ title, category: categoryPath, order, description }))
-  runContentCheck(transaction)
-  console.log(`\n分类已建立：${categoryPath}`)
-  console.log(`分类说明：${path.relative(SITE_ROOT, file)}`)
-  console.log(`排列顺序已自动设为 ${order}。`)
-}
-
-function createCategoryBranch({ rootId, rootTitle, subjectId, subjectTitle, seriesId, seriesTitle }) {
-  for (const [id, label] of [[rootId, '一级分类文件名'], [subjectId, '二级分类文件名'], [seriesId, '三级分类文件名']]) validateId(id, label)
-  const taxonomy = readCategoryDefinitions()
-  const rootPath = rootId
-  const subjectPath = `${rootId}/${subjectId}`
-  const seriesPath = `${subjectPath}/${seriesId}`
-  if (taxonomy.byPath.has(rootPath)) fail(`一级分类已经存在：${rootPath}`)
-  const transaction = new Transaction()
   try {
-    const rootDirectory = path.join(CATEGORY_ROOT, rootId)
-    const subjectDirectory = path.join(rootDirectory, subjectId)
-    const seriesDirectory = path.join(subjectDirectory, seriesId)
-    transaction.mkdir(rootDirectory)
-    transaction.write(path.join(rootDirectory, `${rootId}.md`), categoryTemplate({ title: rootTitle, category: rootPath, order: nextOrder(''), description: '' }))
-    transaction.mkdir(subjectDirectory)
-    transaction.write(path.join(subjectDirectory, `${subjectId}.md`), categoryTemplate({ title: subjectTitle, category: subjectPath, order: 1, description: '' }))
-    transaction.mkdir(seriesDirectory)
-    transaction.write(path.join(seriesDirectory, `${seriesId}.md`), categoryTemplate({ title: seriesTitle, category: seriesPath, order: 1, description: '' }))
-    runContentCheck(transaction)
-    console.log(`\n三级分类分支已建立：${seriesPath}`)
-    console.log(`三级分类说明：${path.relative(SITE_ROOT, path.join(seriesDirectory, `${seriesId}.md`))}`)
-  } catch (error) {
-    transaction.rollback()
-    throw error
-  }
-}
-
-function createSubjectBranch({ parent, subjectId, subjectTitle, seriesId, seriesTitle }) {
-  const { category: root } = categoryByPath(parent)
-  if (root.depth !== 1) fail('新的二级分类必须建立在一级分类下面。')
-  validateId(subjectId, '二级分类文件名')
-  validateId(seriesId, '三级分类文件名')
-  const subjectPath = `${parent}/${subjectId}`
-  const seriesPath = `${subjectPath}/${seriesId}`
-  const taxonomy = readCategoryDefinitions()
-  if (taxonomy.byPath.has(subjectPath)) fail(`二级分类已经存在：${subjectPath}`)
-  const transaction = new Transaction()
-  try {
-    const subjectDirectory = path.join(CATEGORY_ROOT, ...subjectPath.split('/'))
-    const seriesDirectory = path.join(subjectDirectory, seriesId)
-    transaction.mkdir(subjectDirectory)
-    transaction.write(path.join(subjectDirectory, `${subjectId}.md`), categoryTemplate({ title: subjectTitle, category: subjectPath, order: nextOrder(parent), description: '' }))
-    transaction.mkdir(seriesDirectory)
-    transaction.write(path.join(seriesDirectory, `${seriesId}.md`), categoryTemplate({ title: seriesTitle, category: seriesPath, order: 1, description: '' }))
-    runContentCheck(transaction)
-    console.log(`\n二级分类和首个三级分类已建立：${seriesPath}`)
-    console.log(`三级分类说明：${path.relative(SITE_ROOT, path.join(seriesDirectory, `${seriesId}.md`))}`)
-  } catch (error) {
-    transaction.rollback()
-    throw error
-  }
-}
-
-function renameCategoryTitle({ categoryPath, title }) {
-  const { category } = categoryByPath(categoryPath)
-  const before = fs.readFileSync(category.file, 'utf8')
-  let after = replaceSetting(before, 'title', yamlString(title))
-  after = replaceFirstHeading(after, title)
-  const transaction = new Transaction()
-  transaction.write(category.file, after)
-  runContentCheck(transaction)
-  console.log(`\n分类显示名称已改为：${title}`)
-  console.log(`分类说明：${path.relative(SITE_ROOT, category.file)}`)
-  console.log('分类路径、文章文件和网址均未改变。')
-}
-
-function relocateCategory({ source, parent, newId }) {
-  const { category, taxonomy } = categoryByPath(source)
-  validateId(newId, '新分类文件名')
-  let parentCategory = null
-  if (parent) {
-    parentCategory = taxonomy.byPath.get(parent)
-    if (!parentCategory) fail(`找不到新的上级分类：${parent}`)
-    if (parentCategory.depth !== category.depth - 1) fail('新的上级分类层级不正确。')
-    if (parent === source || parent.startsWith(`${source}/`)) fail('不能把分类移动到自己的下级分类中。')
-  } else if (category.depth !== 1) {
-    fail('只有一级分类可以没有上级分类。')
-  }
-  const targetPath = parent ? `${parent}/${newId}` : newId
-  if (source === targetPath) fail('新分类路径与原路径相同。')
-  const caseConflict = conflictingId(taxonomy.definitions.map((item) => item.path), targetPath, source)
-  if (caseConflict) fail(`目标分类与现有分类冲突：${targetPath} 与 ${caseConflict}`)
-  if (taxonomy.byPath.has(targetPath) && targetPath !== source) fail(`目标分类已经存在：${targetPath}`)
-  const currentDefault = defaultCategoryPath()
-  const oldDirectory = path.dirname(category.file)
-  const newDirectory = path.join(CATEGORY_ROOT, ...targetPath.split('/'))
-  const movedTargets = collectMarkdown(oldDirectory).map((oldFile) => {
-    const relative = path.relative(oldDirectory, oldFile)
-    let newFile = path.join(newDirectory, relative)
-    if (equalPathIgnoringCase(oldFile, category.file)) newFile = path.join(newDirectory, `${newId}.md`)
-    return [oldFile, newFile]
-  })
-  const sourceMoves = new Map(movedTargets.map(([oldFile, newFile]) => [path.resolve(newFile), oldFile]))
-  const transaction = new Transaction()
-  try {
-    transaction.move(oldDirectory, newDirectory)
-    const movedOldFile = path.join(newDirectory, `${category.id}.md`)
-    const newFile = path.join(newDirectory, `${newId}.md`)
-    if (movedOldFile !== newFile) transaction.move(movedOldFile, newFile)
-
-    for (const file of collectMarkdown(newDirectory)) {
-      const parsed = matter(fs.readFileSync(file, 'utf8'))
-      const oldValue = String(parsed.data.category ?? '')
-      if (oldValue === source || oldValue.startsWith(`${source}/`)) {
-        transaction.write(file, replaceSetting(fs.readFileSync(file, 'utf8'), 'category', targetPath + oldValue.slice(source.length)))
-      }
-    }
-    for (const article of readAllArticles()) {
-      const oldValue = String(article.frontmatter.category ?? '')
-      if (oldValue === source || oldValue.startsWith(`${source}/`)) {
-        transaction.write(article.file, replaceSetting(fs.readFileSync(article.file, 'utf8'), 'category', targetPath + oldValue.slice(source.length)))
-      }
-    }
-    if (currentDefault === source || currentDefault.startsWith(`${source}/`)) {
-      const nextDefault = targetPath + currentDefault.slice(source.length)
-      transaction.write(SITE_CONFIG_PATH, replaceDefaultCategory(fs.readFileSync(SITE_CONFIG_PATH, 'utf8'), nextDefault))
-    }
-    const links = applyLinkReplacement(
-      transaction,
-      `/categories/${source}/`,
-      `/categories/${targetPath}/`,
-      movedTargets,
-      sourceMoves
+    transaction.move(path.dirname(article.file), trash)
+    transaction.write(
+      path.join(trash, TRASH_META_FILE),
+      JSON.stringify({ id, group: article.group, removedAt: new Date().toISOString() }, null, 2)
     )
     runContentCheck(transaction)
-    console.log(`\n分类路径已修改：${source} → ${targetPath}`)
-    console.log(`已同步下级分类、所属文章和 ${links} 个 Markdown 链接。`)
   } catch (error) {
     transaction.rollback()
     throw error
   }
-}
-
-function mergeCategory({ source, target, confirmed }) {
-  if (!confirmed) fail('合并操作需要确认，请在命令末尾添加 --yes。')
-  const { category: sourceCategory } = categoryByPath(source)
-  const { category: targetCategory } = categoryByPath(target)
-  if (sourceCategory.depth !== 3 || targetCategory.depth !== 3) fail('目前只允许合并两个第三级分类。')
-  if (source === target) fail('来源分类和目标分类不能相同。')
-  const transaction = new Transaction()
-  try {
-    const allArticles = readAllArticles()
-    const targetOrders = allArticles
-      .filter((item) => String(item.frontmatter.category) === target)
-      .map((item) => Number(item.frontmatter.order))
-      .filter(Number.isInteger)
-    let next = Math.max(0, ...targetOrders) + 1
-    const sourceArticles = allArticles
-      .filter((item) => String(item.frontmatter.category) === source)
-      .sort((a, b) => Number(a.frontmatter.order ?? Number.MAX_SAFE_INTEGER) - Number(b.frontmatter.order ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id))
-    for (const article of sourceArticles) {
-      let after = replaceSetting(fs.readFileSync(article.file, 'utf8'), 'category', target)
-      after = replaceSetting(after, 'order', next++)
-      transaction.write(article.file, after)
-    }
-    if (defaultCategoryPath() === source) {
-      transaction.write(SITE_CONFIG_PATH, replaceDefaultCategory(fs.readFileSync(SITE_CONFIG_PATH, 'utf8'), target))
-    }
-    const links = applyLinkReplacement(
-      transaction,
-      `/categories/${source}/`,
-      `/categories/${target}/`,
-      [[sourceCategory.file, targetCategory.file]]
-    )
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const trash = path.join(TRASH_ROOT, 'categories', `${source.replaceAll('/', '__')}-${stamp}`)
-    transaction.move(path.dirname(sourceCategory.file), trash)
-    runContentCheck(transaction)
-    console.log(`\n分类已合并：${source} → ${target}`)
-    console.log(`文章已接在保留分类的末尾；原分类已移入 ${path.relative(SITE_ROOT, trash)}；更新了 ${links} 个 Markdown 链接。`)
-  } catch (error) {
-    transaction.rollback()
-    throw error
-  }
-}
-
-function removeCategory({ categoryPath, confirmed, prune }) {
-  const { category, taxonomy } = categoryByPath(categoryPath)
-  const configuredDefault = defaultCategoryPath()
-  if (configuredDefault === categoryPath || configuredDefault.startsWith(`${categoryPath}/`)) {
-    fail(`不能移除新文章的默认分类 ${configuredDefault}。请先修改 site.yml 中的 content.defaultCategory。`)
-  }
-  const articles = readAllArticles().filter((item) => String(item.frontmatter.category).startsWith(categoryPath))
-  if (category.children.length) fail('分类仍有下级分类，不能删除。')
-  if (articles.length) fail(`分类仍有 ${articles.length} 篇文章，不能删除。`)
-  const pruned = [category]
-  let highest = category
-  let parentPath = category.parentPath
-  while (parentPath) {
-    const parent = taxonomy.byPath.get(parentPath)
-    if (!parent || parent.children.length !== 1 || parent.children[0].path !== highest.path) break
-    if (!prune) {
-      fail(`删除后会留下空的上级分类 ${parent.path}。如果要连同空上级一起删除，请在命令末尾添加 --prune。`)
-    }
-    pruned.push(parent)
-    highest = parent
-    parentPath = parent.parentPath
-  }
-  const linkProblems = []
-  for (const item of pruned) {
-    const links = inboundLinks(`/categories/${item.path}/`, path.dirname(highest.file), item.file)
-    if (links.length) linkProblems.push(...links.map((file) => `${item.path} ← ${file}`))
-  }
-  if (linkProblems.length) console.log(`删除后，以下文件中的引用会指向不存在的页面：\n${linkProblems.map((file) => `- ${file}`).join('\n')}`)
-  if (!confirmed) fail('删除操作需要确认，请在命令末尾添加 --yes。')
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const trash = path.join(TRASH_ROOT, 'categories', `${highest.path.replaceAll('/', '__')}-${stamp}`)
-  const transaction = new Transaction()
-  if (pruned.length === 1) {
-    transaction.move(path.dirname(category.file), trash)
-  } else {
-    transaction.mkdir(trash)
-    transaction.move(path.dirname(category.file), path.join(trash, 'removed-category'))
-    for (const parent of pruned.slice(1)) {
-      const relative = path.relative(CATEGORY_ROOT, parent.file)
-      transaction.move(parent.file, path.join(trash, 'empty-parents', relative))
-    }
-  }
-  runContentCheck(transaction)
-  for (const parent of pruned.slice(1)) {
-    try {
-      const directory = path.dirname(parent.file)
-      if (fs.existsSync(directory) && fs.readdirSync(directory).length === 0) fs.rmdirSync(directory)
-    } catch {}
-  }
-  console.log(`\n分类已移入可恢复目录：${path.relative(SITE_ROOT, trash)}`)
-  if (pruned.length > 1) console.log(`同时清理了空的上级分类：${pruned.slice(1).map((item) => item.path).join('、')}`)
+  console.log(`\n文章已移入可恢复目录：${posixPath(path.relative(SITE_ROOT, trash))}`)
 }
 
 function trashEntries(type) {
@@ -719,102 +512,76 @@ function trashEntries(type) {
 
 function printTrash() {
   const articles = trashEntries('articles')
-  const drafts = trashEntries('drafts')
-  const categories = trashEntries('categories')
   console.log('可恢复的文章：')
   if (articles.length) articles.forEach((entry) => console.log(`- ${entry}`))
-  else console.log('- 无')
-  console.log('\n可恢复的草稿：')
-  if (drafts.length) drafts.forEach((entry) => console.log(`- ${entry}`))
-  else console.log('- 无')
-  console.log('\n可恢复的分类：')
-  if (categories.length) categories.forEach((entry) => console.log(`- ${entry}`))
   else console.log('- 无')
 }
 
 function restoreArticle(entry) {
-  const source = path.join(TRASH_ROOT, 'articles', entry)
+  const trimmedEntry = String(entry ?? '').trim()
+  if (!trimmedEntry || trimmedEntry === '.' || trimmedEntry === '..' || /[\\/]/.test(trimmedEntry)) {
+    fail(`回收区条目名无效：${entry}`)
+  }
+  const trashArticlesRoot = path.join(TRASH_ROOT, 'articles')
+  const source = path.resolve(trashArticlesRoot, trimmedEntry)
+  if (!isPathInsideDirectory(trashArticlesRoot, source) || foldPath(source) === foldPath(trashArticlesRoot)) {
+    fail(`回收区条目路径越出允许范围：${entry}`)
+  }
   if (!fs.existsSync(source)) fail(`找不到可恢复文章：${entry}`)
-  const markdown = fs.readdirSync(source).filter((name) => name.endsWith('.md'))
-  if (markdown.length !== 1) fail('可恢复文章目录中的 Markdown 文件数量不正确。')
-  const id = path.basename(markdown[0], '.md')
-  const target = path.join(ARTICLE_ROOT, id)
-  if (fs.existsSync(target)) fail(`文章目录已经存在，不能覆盖：${id}`)
-  const transaction = new Transaction()
-  transaction.move(source, target)
-  runContentCheck(transaction)
-  console.log(`\n文章已恢复：${id}`)
-  console.log(`本地网址：http://127.0.0.1:5173/articles/${id}/`)
-}
-
-function restoreDraft(entry) {
-  const source = path.join(TRASH_ROOT, 'drafts', entry)
-  if (!fs.existsSync(source)) fail(`找不到可恢复草稿：${entry}`)
-  const markdown = fs.readdirSync(source).filter((name) => name.endsWith('.md'))
-  if (markdown.length !== 1) fail('可恢复草稿目录中的 Markdown 文件数量不正确。')
-  const id = path.basename(markdown[0], '.md')
-  const target = path.join(DRAFT_ROOT, id)
-  if (fs.existsSync(target) || fs.existsSync(path.join(ARTICLE_ROOT, id))) fail(`同名草稿或文章已经存在，不能覆盖：${id}`)
+  const metaFile = path.join(source, TRASH_META_FILE)
+  let group = ''
+  let id = ''
+  if (fs.existsSync(metaFile)) {
+    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
+    id = String(meta.id ?? '')
+    group = normalizeGroupPath(meta.group ?? '')
+  }
+  if (!id) {
+    const markdown = fs.readdirSync(source).filter((name) => name.endsWith('.md'))
+    if (markdown.length !== 1) fail('可恢复文章目录中的 Markdown 文件数量不正确。')
+    id = path.basename(markdown[0], '.md')
+  }
+  ensureArticleIdAvailable(id)
+  const targetParent = ensureGroupingDirectorySafe(group)
+  const target = path.join(targetParent, id)
+  if (fs.existsSync(target)) fail(`文章目录已经存在，不能覆盖：${posixPath(path.relative(SITE_ROOT, target))}`)
   const transaction = new Transaction()
   try {
     transaction.move(source, target)
-    readDraft(id)
-  } catch (error) {
-    transaction.rollback()
-    throw error
-  }
-  console.log(`\n草稿已恢复：${path.relative(SITE_ROOT, namedDraftFile(id))}`)
-}
-
-function restoreCategory(entry) {
-  const source = path.join(TRASH_ROOT, 'categories', entry)
-  if (!fs.existsSync(source)) fail(`找不到可恢复分类：${entry}`)
-  const bundled = fs.existsSync(path.join(source, 'removed-category'))
-  const categorySource = bundled ? path.join(source, 'removed-category') : source
-  const files = collectMarkdown(categorySource)
-  if (files.length < 1) fail('可恢复分类中没有分类说明文件。')
-  const rootFile = files
-    .map((file) => ({ file, parsed: matter(fs.readFileSync(file, 'utf8')) }))
-    .sort((a, b) => String(a.parsed.data.category).split('/').length - String(b.parsed.data.category).split('/').length)[0]
-  const categoryPath = String(rootFile.parsed.data.category ?? '')
-  if (!categoryPath) fail('可恢复分类缺少 category 设置。')
-  const target = path.join(CATEGORY_ROOT, ...categoryPath.split('/'))
-  if (fs.existsSync(path.join(target, path.basename(rootFile.file)))) fail(`分类已经存在，不能覆盖：${categoryPath}`)
-  const transaction = new Transaction()
-  try {
-    if (bundled) {
-      const parentsRoot = path.join(source, 'empty-parents')
-      if (fs.existsSync(parentsRoot)) {
-        for (const file of collectMarkdown(parentsRoot)) {
-          transaction.move(file, path.join(CATEGORY_ROOT, path.relative(parentsRoot, file)))
-        }
-      }
-    }
-    transaction.move(categorySource, target)
+    const movedMeta = path.join(target, TRASH_META_FILE)
+    if (fs.existsSync(movedMeta)) transaction.removeFile(movedMeta)
     runContentCheck(transaction)
-    try {
-      if (bundled && fs.existsSync(source) && fs.readdirSync(source).every((name) => name === 'empty-parents')) fs.rmSync(source, { recursive: true, force: true })
-    } catch {}
-    console.log(`\n分类已恢复：${categoryPath}`)
   } catch (error) {
     transaction.rollback()
     throw error
   }
+  console.log(`\n文章已恢复：${posixPath(path.relative(SITE_ROOT, path.join(target, `${id}.md`)))}`)
+  console.log(`本地网址：http://127.0.0.1:5173/articles/${id}/`)
 }
 
-function printTree() {
-  const taxonomy = readCategoryDefinitions()
-  const articles = readAllArticles()
-  const walk = (category, prefix = '') => {
-    console.log(`${prefix}${category.title}  [${category.path}]`)
-    for (const child of category.children) walk(child, `${prefix}  `)
-    if (category.depth === 3) {
-      for (const article of articles.filter((item) => String(item.frontmatter.category) === category.path)) {
-        console.log(`${prefix}  - ${article.frontmatter.title}  [${article.id}]`)
-      }
-    }
+function findAndPrintArticles({ keyword = '', draftsOnly = false } = {}) {
+  const store = getContentStore({ refresh: true })
+  let matches = store.searchArticles(keyword)
+  if (draftsOnly) matches = matches.filter((item) => item.draft)
+  if (!matches.length) {
+    console.log(keyword ? `没有找到匹配「${keyword}」的文章。` : '目前没有文章。')
+    return
   }
-  for (const root of taxonomy.roots) walk(root)
+  const heading = keyword
+    ? `匹配「${keyword}」的文章（共 ${matches.length} 篇）：`
+    : `${draftsOnly ? '草稿' : '全部'}文章（共 ${matches.length} 篇）：`
+  console.log(heading)
+  let currentCategory = ''
+  for (const item of matches) {
+    const label = item.categoryTitle || item.categoryPath || '未分类'
+    if (label !== currentCategory) {
+      currentCategory = label
+      console.log(`\n[${label}]`)
+    }
+    const badge = item.draft ? ' [草稿]' : ''
+    console.log(`  - ${item.title}${badge}  (${item.id})`)
+    console.log(`    ${item.relativeFile}`)
+  }
 }
 
 async function promptValue(rl, current, label, defaultValue = '', optional = false) {
@@ -826,19 +593,6 @@ async function promptValue(rl, current, label, defaultValue = '', optional = fal
   const suffix = defaultValue ? `（默认 ${defaultValue}）` : ''
   const answer = (await rl.question(`${label}${suffix}：`)).trim()
   return answer || defaultValue
-}
-
-async function selectCategory(rl, current, predicate = () => true, label = '选择分类') {
-  if (current) return current
-  if (!process.stdin.isTTY) fail(`缺少参数：${label}`)
-  const list = readCategoryDefinitions().definitions.filter(predicate)
-    .sort((a, b) => a.path.localeCompare(b.path))
-  console.log('')
-  list.forEach((item, index) => console.log(`${String(index + 1).padStart(2, ' ')}. ${item.title}  [${item.path}]`))
-  const raw = await rl.question(`\n${label}，输入编号：`)
-  const index = Number(raw) - 1
-  if (!Number.isInteger(index) || !list[index]) fail('分类编号无效。')
-  return list[index].path
 }
 
 async function selectTrashEntry(rl, type, current) {
@@ -872,133 +626,81 @@ async function main() {
       title: { type: 'string' },
       id: { type: 'string' },
       category: { type: 'string' },
-      parent: { type: 'string' },
-      target: { type: 'string' },
       'new-id': { type: 'string' },
       tags: { type: 'string' },
       date: { type: 'string' },
-      description: { type: 'string' },
       entry: { type: 'string' },
-      'root-id': { type: 'string' },
-      'root-title': { type: 'string' },
-      'subject-id': { type: 'string' },
-      'subject-title': { type: 'string' },
-      'series-id': { type: 'string' },
-      'series-title': { type: 'string' },
-      yes: { type: 'boolean', default: false },
-      prune: { type: 'boolean', default: false }
+      draft: { type: 'boolean', default: false },
+      drafts: { type: 'boolean', default: false },
+      yes: { type: 'boolean', default: false }
     }
   })
   const [group = 'help', action, first, second] = positionals
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   try {
     if (group === 'help' || group === '--help') return help()
-    if (group === 'tree' || group === 'category' || (group === 'article' && action === 'move') || (group === 'restore' && action === 'category')) {
-      fail('文章与分类统一使用 node blog.mjs sync；最近一次分类结构或文章归属修改使用 node blog.mjs undo 撤销。')
-    }
-    if (group === 'tree') return printTree()
     if (group === 'draft' && action === 'list') return printDrafts()
     if (group === 'trash') return printTrash()
+    if (group === 'find') {
+      const keyword = positionals.slice(1).join(' ').trim()
+      return findAndPrintArticles({ keyword, draftsOnly: values.drafts })
+    }
     if (group === 'restore' && action === 'article') {
       const entry = await selectTrashEntry(rl, 'articles', values.entry)
-      return restoreArticle(entry)
-    }
-    if (group === 'restore' && action === 'draft') {
-      const entry = await selectTrashEntry(rl, 'drafts', values.entry)
-      return restoreDraft(entry)
-    }
-    if (group === 'restore' && action === 'category') {
-      const entry = await selectTrashEntry(rl, 'categories', values.entry)
-      return restoreCategory(entry)
+      return withWriteLock(() => restoreArticle(entry))
     }
     if (group === 'article' && action === 'new') {
-      const id = first || values.id
-      if (!id) fail('缺少文章文件名。用法：node blog.mjs new <文章文件名>')
-      validateId(id, '文章文件名')
+      const target = first || values.id
+      if (!target) fail('缺少文章文件名。用法：node blog.mjs new [本地分组/]<文章文件名>')
+      const { id, group: folderGroup } = parseArticleTarget(target)
       const title = second || values.title || id
       const category = values.category || defaultCategoryPath()
       const tagsText = String(values.tags ?? '')
-      return createArticle({ title, id, category, tags: tagsText ? tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) : [], date: values.date || today() })
+      return withWriteLock(() => createArticle({
+        title,
+        id,
+        group: folderGroup,
+        category,
+        tags: tagsText ? tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) : [],
+        date: values.date || today(),
+        draft: values.draft
+      }))
     }
     if (group === 'draft' && action === 'new') {
-      const id = first || values.id
-      if (!id) fail('缺少草稿文件名。用法：node blog.mjs new draft <草稿文件名>')
-      validateId(id, '草稿文件名')
+      const target = first || values.id
+      if (!target) fail('缺少草稿文件名。用法：node blog.mjs new draft [本地分组/]<文件名>')
+      const { id, group: folderGroup } = parseArticleTarget(target)
       const title = second || values.title || id
+      const category = values.category || defaultCategoryPath()
       const tagsText = String(values.tags ?? '')
-      return createDraft({ title, id, tags: tagsText ? tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) : [], date: values.date || today() })
+      return withWriteLock(() => createArticle({
+        title,
+        id,
+        group: folderGroup,
+        category,
+        tags: tagsText ? tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) : [],
+        date: values.date || today(),
+        draft: true
+      }))
     }
     if (group === 'draft' && action === 'publish') {
-      const id = await promptValue(rl, first || values.id, '草稿文件名')
-      const category = await selectCategory(rl, values.category, (item) => item.depth === 3, '发布到哪个分类')
-      return publishDraft({ id, category })
-    }
-    if (group === 'draft' && action === 'remove') {
-      const id = await promptValue(rl, first || values.id, '草稿文件名')
-      const confirmed = await confirmAction(rl, values.yes, `确认移除草稿 ${id}？`)
-      return removeDraft({ id, confirmed })
-    }
-    if (group === 'article' && action === 'move') {
-      const id = await promptValue(rl, first || values.id, '文章文件名')
-      const category = await selectCategory(rl, values.category, (item) => item.depth === 3, '新的文章分类')
-      return moveArticle({ id, category })
+      const id = await promptValue(rl, first || values.id, '草稿文章文件名')
+      return withWriteLock(() => publishDraft({ id, category: values.category || '' }))
     }
     if (group === 'article' && action === 'rename') {
       const id = await promptValue(rl, first || values.id, '当前文章文件名')
       const newId = await promptValue(rl, second || values['new-id'], '新的文章文件名')
-      return renameArticle({ id, newId })
+      return withWriteLock(() => renameArticle({ id, newId }))
+    }
+    if (group === 'article' && action === 'group') {
+      const id = await promptValue(rl, first || values.id, '文章文件名')
+      const folderGroup = await promptValue(rl, second, '目标本地分组路径（填 . 表示放回根目录）')
+      return withWriteLock(() => groupArticle({ id, group: folderGroup }))
     }
     if (group === 'article' && action === 'remove') {
       const id = await promptValue(rl, first || values.id, '文章文件名')
       const confirmed = await confirmAction(rl, values.yes, `确认移除文章 ${id}？`)
-      return removeArticle({ id, confirmed })
-    }
-    if (group === 'category' && action === 'new') {
-      const parent = await selectCategory(rl, values.parent, (item) => item.depth === 2, '上级二级分类')
-      const id = await promptValue(rl, values.id, '新分类文件名')
-      const title = await promptValue(rl, values.title, '新分类显示名称')
-      const description = await promptValue(rl, values.description, '分类说明；可以直接回车', '', true)
-      return createCategory({ parent, id, title, description })
-    }
-    if (group === 'category' && action === 'subject') {
-      const parent = await selectCategory(rl, values.parent, (item) => item.depth === 1, '上级一级分类')
-      const subjectId = await promptValue(rl, values['subject-id'], '二级分类文件名')
-      const subjectTitle = await promptValue(rl, values['subject-title'], '二级分类显示名称')
-      const seriesId = await promptValue(rl, values['series-id'], '首个三级分类文件名')
-      const seriesTitle = await promptValue(rl, values['series-title'], '首个三级分类显示名称')
-      return createSubjectBranch({ parent, subjectId, subjectTitle, seriesId, seriesTitle })
-    }
-    if (group === 'category' && action === 'branch') {
-      const rootId = await promptValue(rl, values['root-id'], '一级分类文件名')
-      const rootTitle = await promptValue(rl, values['root-title'], '一级分类显示名称')
-      const subjectId = await promptValue(rl, values['subject-id'], '二级分类文件名')
-      const subjectTitle = await promptValue(rl, values['subject-title'], '二级分类显示名称')
-      const seriesId = await promptValue(rl, values['series-id'], '三级分类文件名')
-      const seriesTitle = await promptValue(rl, values['series-title'], '三级分类显示名称')
-      return createCategoryBranch({ rootId, rootTitle, subjectId, subjectTitle, seriesId, seriesTitle })
-    }
-    if (group === 'category' && action === 'title') {
-      const categoryPath = await selectCategory(rl, values.category, () => true, '要修改的分类')
-      const title = await promptValue(rl, values.title, '新的显示名称')
-      return renameCategoryTitle({ categoryPath, title })
-    }
-    if (group === 'category' && action === 'relocate') {
-      const source = await selectCategory(rl, values.category, () => true, '要移动或改名的分类')
-      const { category } = categoryByPath(source)
-      const parent = category.depth === 1 ? '' : await selectCategory(rl, values.parent, (item) => item.depth === category.depth - 1, '新的上级分类')
-      const newId = await promptValue(rl, values['new-id'], '新的分类文件名', category.id)
-      return relocateCategory({ source, parent, newId })
-    }
-    if (group === 'category' && action === 'merge') {
-      const source = await selectCategory(rl, values.category, (item) => item.depth === 3, '要合并掉的分类')
-      const target = await selectCategory(rl, values.target, (item) => item.depth === 3 && item.path !== source, '保留的目标分类')
-      const confirmed = await confirmAction(rl, values.yes, `确认把 ${source} 合并到 ${target}？`)
-      return mergeCategory({ source, target, confirmed })
-    }
-    if (group === 'category' && action === 'remove') {
-      const categoryPath = await selectCategory(rl, values.category, () => true, '要删除的分类')
-      const confirmed = await confirmAction(rl, values.yes, `确认移除分类 ${categoryPath}？`)
-      return removeCategory({ categoryPath, confirmed, prune: values.prune })
+      return withWriteLock(() => removeArticle({ id, confirmed }))
     }
     help()
     fail(`不认识的命令：${positionals.join(' ')}`)

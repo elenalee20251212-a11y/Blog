@@ -1,20 +1,32 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import matter from 'gray-matter'
-import { ARTICLE_ROOT, readAllArticles, readCategoryDefinitions, readSite, SITE_CONFIG_PATH } from './site-lib.mjs'
+import {
+  ARTICLE_ROOT,
+  getContentStore,
+  isPathInsideDirectory,
+  SITE_CONFIG_PATH,
+  SLUG_ID_RE,
+  validateSiteDeploy
+} from './site-lib.mjs'
 
 const errors = []
 const warnings = []
 
 if (!fs.existsSync(SITE_CONFIG_PATH)) errors.push(`缺少站点配置：${SITE_CONFIG_PATH}`)
-const site = readSite()
-const taxonomy = readCategoryDefinitions()
+const store = getContentStore({ persist: false, refresh: true })
+const site = store.readSite()
+const taxonomy = {
+  definitions: store.categories,
+  byPath: store.categoriesByPath,
+  roots: store.categoryRoots
+}
 const defaultCategoryPath = String(site.content?.defaultCategory ?? '')
 const siblingOrders = new Map()
 const categoryPathsIgnoringCase = new Map()
 const articleIdsIgnoringCase = new Map()
-const articles = readAllArticles()
-const existingArticleIds = new Set(articles.map((article) => article.id))
+const articles = store.articles
+const publishedArticleIds = new Set(store.publishedArticles.map((article) => article.id))
+const allArticleIds = new Set(articles.map((article) => article.id))
 
 if (!defaultCategoryPath) {
   errors.push('site.yml 缺少 content.defaultCategory')
@@ -25,7 +37,7 @@ if (!defaultCategoryPath) {
 }
 
 for (const category of taxonomy.definitions) {
-  if (!category.id || !/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(category.id)) {
+  if (!category.id || !SLUG_ID_RE.test(category.id)) {
     errors.push(`分类目录名必须使用英文字母、数字和短横线：${category.path}`)
   }
   const foldedPath = category.path.toLocaleLowerCase('en-US')
@@ -58,28 +70,36 @@ for (const category of taxonomy.definitions) {
   siblingOrders.set(siblingKey, orders)
 }
 
+for (const malformed of store.malformedArticleDirs) {
+  errors.push(`文章目录缺少同名 Markdown 文件：${malformed.relative}（现有 ${malformed.markdownFiles.join('、')}）`)
+}
+
 const categoryArticleCounts = new Map()
 const articleOrdersByCategory = new Map()
-for (const entry of fs.readdirSync(ARTICLE_ROOT, { withFileTypes: true }).filter((item) => item.isDirectory() && !item.name.includes('['))) {
-  const articleFile = path.join(ARTICLE_ROOT, entry.name, `${entry.name}.md`)
-  if (!fs.existsSync(articleFile)) errors.push(`文章目录缺少同名 Markdown 文件：${entry.name}`)
-}
+
 for (const article of articles) {
   const id = article.id
   const data = article.frontmatter
   const categoryPath = String(data.category ?? '')
   const category = taxonomy.byPath.get(categoryPath)
 
-  if (!/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(id)) errors.push(`文章文件名必须使用英文字母、数字和短横线：${id}`)
+  if (!SLUG_ID_RE.test(id)) errors.push(`文章文件名必须使用英文字母、数字和短横线：${id}`)
   const foldedId = id.toLocaleLowerCase('en-US')
-  if (articleIdsIgnoringCase.has(foldedId)) errors.push(`文章文件名不能只有大小写不同：${articleIdsIgnoringCase.get(foldedId)} 与 ${id}`)
-  else articleIdsIgnoringCase.set(foldedId, id)
+  if (articleIdsIgnoringCase.has(foldedId)) {
+    errors.push(`文章文件名不能重复或只有大小写不同：${articleIdsIgnoringCase.get(foldedId)} 与 ${article.relativeFile}`)
+  } else {
+    articleIdsIgnoringCase.set(foldedId, article.relativeFile)
+  }
   if (data.articleId !== id) errors.push(`文章 ${id} 的 articleId 必须与文件夹名一致`)
   if (!String(data.title ?? '').trim()) errors.push(`文章 ${id} 缺少 title`)
+  if (data.draft !== undefined && typeof data.draft !== 'boolean') {
+    errors.push(`文章 ${id} 的 draft 必须是布尔值 true 或 false`)
+  }
   if (!categoryPath) errors.push(`文章 ${id} 缺少 category`)
   else if (!category) errors.push(`文章 ${id} 指向不存在的分类：${categoryPath}`)
   else if (category.depth !== 3) errors.push(`文章 ${id} 必须归入第三级分类：${categoryPath}`)
-  else categoryArticleCounts.set(categoryPath, (categoryArticleCounts.get(categoryPath) ?? 0) + 1)
+  else if (!article.draft) categoryArticleCounts.set(categoryPath, (categoryArticleCounts.get(categoryPath) ?? 0) + 1)
+
   if (data.order !== undefined) {
     if (!Number.isInteger(data.order) || data.order < 1) {
       errors.push(`文章 ${id} 的 order 必须是正整数`)
@@ -94,35 +114,42 @@ for (const article of articles) {
     }
   }
 
-  const localTargets = [...article.content.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g)]
-  for (const match of localTargets) {
-    const raw = match[1]
-    if (/^(?:[a-z]+:|#|\/)/i.test(raw)) continue
+  for (const raw of article.localLinks) {
     let decoded = raw
     try { decoded = decodeURIComponent(raw) } catch {}
+    const cleanTarget = decoded.split(/[?#]/)[0]
+    if (!cleanTarget) continue
     const articleDirectory = path.dirname(article.file)
-    const target = path.resolve(articleDirectory, decoded)
-    if (!target.startsWith(articleDirectory)) {
+    const target = path.resolve(articleDirectory, cleanTarget)
+    if (!isPathInsideDirectory(articleDirectory, target)) {
       errors.push(`文章 ${id} 的本地链接越出文章目录：${raw}`)
-    } else if (!fs.existsSync(target) && !/\.md(?:$|#)/i.test(decoded)) {
+    } else if (!fs.existsSync(target) && !/\.md$/i.test(cleanTarget)) {
       warnings.push(`文章 ${id} 的本地资源不存在：${raw}`)
     }
   }
 }
 
-function checkArticleLinks(owner, markdown) {
-  for (const match of markdown.matchAll(/\/articles\/([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)\//g)) {
-    if (!existingArticleIds.has(match[1])) {
-      errors.push(`${owner} 链接到不存在的文章：${match[1]}`)
+for (const article of articles) {
+  for (const targetId of article.articleRouteIds) {
+    if (!allArticleIds.has(targetId)) {
+      errors.push(`文章 ${article.id} 链接到不存在的文章：${targetId}`)
+    } else if (!article.draft && !publishedArticleIds.has(targetId)) {
+      warnings.push(`文章 ${article.id} 链接到草稿文章：${targetId}`)
+    }
+  }
+}
+for (const category of taxonomy.definitions) {
+  for (const targetId of category.articleRouteIds) {
+    if (!allArticleIds.has(targetId)) {
+      errors.push(`分类 ${category.path} 链接到不存在的文章：${targetId}`)
     }
   }
 }
 
-for (const article of articles) checkArticleLinks(`文章 ${article.id}`, article.content)
-for (const category of taxonomy.definitions) checkArticleLinks(`分类 ${category.path}`, category.content)
-
 for (const category of taxonomy.definitions.filter((item) => item.depth === 3)) {
-  if (category.path !== defaultCategoryPath && !categoryArticleCounts.has(category.path)) warnings.push(`三级系列暂时没有文章：${category.path}`)
+  if (category.path !== defaultCategoryPath && !categoryArticleCounts.has(category.path)) {
+    warnings.push(`三级系列暂时没有已发布文章：${category.path}`)
+  }
 }
 
 const brand = site.brand ?? {}
@@ -152,10 +179,15 @@ for (const settingName of ['contentSize', 'homeSize']) {
   }
 }
 
+for (const deployError of validateSiteDeploy(site, { required: false }).errors) {
+  errors.push(deployError)
+}
+
 for (const warning of warnings) console.warn(`WARN: ${warning}`)
 if (errors.length) {
   for (const error of errors) console.error(`ERROR: ${error}`)
   console.error(`\n内容检查失败：${errors.length} 个错误，${warnings.length} 个警告。`)
   process.exit(1)
 }
-console.log(`内容检查通过：${taxonomy.definitions.length} 个分类，${fs.readdirSync(ARTICLE_ROOT, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.includes('[')).length} 篇文章，${warnings.length} 个警告。`)
+const draftNote = store.draftArticles.length ? `，${store.draftArticles.length} 篇草稿` : ''
+console.log(`内容检查通过：${taxonomy.definitions.length} 个分类，${store.publishedArticles.length} 篇已发布文章${draftNote}，${warnings.length} 个警告。`)

@@ -19,7 +19,7 @@ export async function probeBlogServer(port, timeout = 500) {
   }
 }
 
-export function isPortAvailable(port) {
+function isPortAvailable(port) {
   return new Promise((resolve) => {
     const server = net.createServer()
     server.unref()
@@ -28,6 +28,29 @@ export function isPortAvailable(port) {
       server.close(() => resolve(true))
     })
   })
+}
+
+export function registerBlogLifecycleMiddleware(server, { onRefresh } = {}) {
+  server.middlewares.use('/__blog_status', (request, response, next) => {
+    if (request.method !== 'GET') return next()
+    response.statusCode = 200
+    response.setHeader('Content-Type', 'application/json; charset=utf-8')
+    response.end(JSON.stringify({ id: BLOG_SERVER_ID }))
+  })
+  server.middlewares.use('/__blog_close', (request, response, next) => {
+    if (request.method !== 'POST') return next()
+    response.statusCode = 202
+    response.end()
+    setTimeout(() => server.close(), 50)
+  })
+  if (typeof onRefresh === 'function') {
+    server.middlewares.use('/__blog_refresh', (request, response, next) => {
+      if (request.method !== 'POST') return next()
+      response.statusCode = 204
+      response.end()
+      onRefresh()
+    })
+  }
 }
 
 export async function selectDevServer() {
@@ -46,34 +69,39 @@ export async function selectPreviewServer() {
   return { state: 'unavailable' }
 }
 
+function portRange(start, end) {
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index)
+}
+
 export async function notifyBlogDevServer() {
-  for (let port = DEFAULT_DEV_PORT; port <= LAST_DEV_PORT; port += 1) {
-    if (!await probeBlogServer(port, 200)) continue
-    try {
-      await fetch(`http://127.0.0.1:${port}/__blog_refresh`, {
-        method: 'POST',
-        signal: AbortSignal.timeout(1500)
-      })
-    } catch {}
-    return
-  }
+  const ports = portRange(DEFAULT_DEV_PORT, LAST_DEV_PORT)
+  const matches = await Promise.all(ports.map(async (port) => (await probeBlogServer(port, 200) ? port : null)))
+  const activePort = matches.find(Boolean)
+  if (!activePort) return
+  try {
+    await fetch(`http://127.0.0.1:${activePort}/__blog_refresh`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(1500)
+    })
+  } catch {}
 }
 
 export async function closeBlogServers() {
-  const closed = []
   const ports = [
-    ...Array.from({ length: LAST_PREVIEW_PORT - DEFAULT_PREVIEW_PORT + 1 }, (_, index) => DEFAULT_PREVIEW_PORT + index),
-    ...Array.from({ length: LAST_DEV_PORT - DEFAULT_DEV_PORT + 1 }, (_, index) => DEFAULT_DEV_PORT + index)
+    ...portRange(DEFAULT_PREVIEW_PORT, LAST_PREVIEW_PORT),
+    ...portRange(DEFAULT_DEV_PORT, LAST_DEV_PORT)
   ]
-  for (const port of ports) {
-    if (!await probeBlogServer(port, 200)) continue
+  const results = await Promise.all(ports.map(async (port) => {
+    if (!await probeBlogServer(port, 200)) return null
     try {
       const response = await fetch(`http://127.0.0.1:${port}/__blog_close`, {
         method: 'POST',
         signal: AbortSignal.timeout(1500)
       })
-      if (response.ok) closed.push(port)
-    } catch {}
-  }
-  return closed
+      return response.ok ? port : null
+    } catch {
+      return null
+    }
+  }))
+  return results.filter(Boolean)
 }

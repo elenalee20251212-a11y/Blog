@@ -7,11 +7,12 @@ import {
   CONTENT_ROOT,
   SITE_ROOT,
   categoryRoute,
+  getContentStore,
+  isPathInsideDirectory,
   posixPath,
-  readAllArticles,
-  readCategoryDefinitions,
   rebaseMarkdownResources
 } from '../../scripts/site-lib.mjs'
+import { forEachLineOutsideCodeFence } from '../../scripts/markdown-utils.mjs'
 import {
   findMpeFragmentTargetLine,
   formatMpeWikilinkDisplay,
@@ -36,10 +37,17 @@ function sameFile(left, right) {
 
 function sourceFileFromEnvironment(env) {
   if (env.__mpeSourceFile) return env.__mpeSourceFile
+  const store = getContentStore()
   const articleId = String(env.frontmatter?.articleId ?? '')
-  if (articleId) return path.join(ARTICLE_ROOT, articleId, `${articleId}.md`)
+  if (articleId) {
+    const existing = store.getArticle(articleId)
+    if (existing) return existing.file
+    return path.join(ARTICLE_ROOT, articleId, `${articleId}.md`)
+  }
   const categoryPath = String(env.frontmatter?.category ?? '')
   if (categoryPath) {
+    const existing = store.getCategory(categoryPath)
+    if (existing) return existing.file
     const id = categoryPath.split('/').at(-1)
     return path.join(CATEGORY_ROOT, ...categoryPath.split('/'), `${id}.md`)
   }
@@ -48,19 +56,11 @@ function sourceFileFromEnvironment(env) {
 }
 
 function dynamicPageForSource(sourceFile) {
-  const article = readAllArticles().find((item) => sameFile(item.file, sourceFile))
-  if (article) return `articles/${article.id}/index.md`
-  const category = readCategoryDefinitions().definitions.find((item) => sameFile(item.file, sourceFile))
-  if (category) return `categories/${category.path}/index.md`
-  return posixPath(path.relative(CONTENT_ROOT, sourceFile))
+  return getContentStore().resolveDynamicPage(sourceFile)
 }
 
 function publishedTarget(targetFile) {
-  const article = readAllArticles().find((item) => sameFile(item.file, targetFile))
-  if (article) return { route: `/articles/${article.id}/`, markdown: article.content }
-  const category = readCategoryDefinitions().definitions.find((item) => sameFile(item.file, targetFile))
-  if (category) return { route: categoryRoute(category.path), markdown: category.content }
-  return null
+  return getContentStore().resolvePublishedTarget(targetFile)
 }
 
 function decodeFragment(value) {
@@ -89,6 +89,9 @@ function fragmentAnchor(markdown, reference, owner) {
 function inferredPageRoute(targetFile) {
   const articleRelative = path.relative(ARTICLE_ROOT, targetFile)
   if (!articleRelative.startsWith('..') && !path.isAbsolute(articleRelative)) {
+    const baseName = path.basename(targetFile, path.extname(targetFile))
+    const parentName = path.basename(path.dirname(targetFile))
+    if (baseName && baseName === parentName) return `/articles/${baseName}/`
     const [articleId] = articleRelative.split(path.sep)
     if (articleId) return `/articles/${articleId}/`
   }
@@ -171,13 +174,14 @@ function extractFragment(markdown, reference) {
   }
   const level = lines[lineIndex].match(/^(#{1,6})\s/)?.[1].length ?? 1
   let end = lines.length
-  for (let index = lineIndex + 1; index < lines.length; index += 1) {
-    const heading = lines[index].match(/^(#{1,6})\s/)
+  forEachLineOutsideCodeFence(markdown, (line, index) => {
+    if (index <= lineIndex) return
+    const heading = line.match(/^(#{1,6})\s/)
     if (heading && heading[1].length <= level) {
       end = index
-      break
+      return false
     }
-  }
+  })
   return lines.slice(lineIndex, end).join('\n')
 }
 
@@ -190,8 +194,17 @@ function renderEmbed(md, content, env, block) {
   if (/^https?:\/\//.test(reference.filePart)) {
     return `<div class="wikilink-embed-content wikilink-embed-error">Remote content embedding is not supported: ${md.utils.escapeHtml(reference.filePart)}</div>`
   }
-  const extension = path.extname(reference.targetFile).toLowerCase()
   const wrapper = block ? 'div' : 'span'
+  if (!isPathInsideDirectory(CONTENT_ROOT, reference.targetFile)) {
+    return `<${wrapper} class="wikilink-embed-content wikilink-embed-error">Cannot embed file outside content directory: ${md.utils.escapeHtml(reference.targetRelative)}</${wrapper}>`
+  }
+  const store = getContentStore()
+  const sourceOwner = store.getOwningArticle(sourceFile)
+  const targetOwner = store.getOwningArticle(reference.targetFile)
+  if (targetOwner?.draft && !sourceOwner?.draft) {
+    return `<${wrapper} class="wikilink-embed-content wikilink-embed-error">Cannot embed draft content into a published page: ${md.utils.escapeHtml(reference.targetRelative)}</${wrapper}>`
+  }
+  const extension = path.extname(reference.targetFile).toLowerCase()
   if (IMAGE_EXTENSIONS.test(extension)) {
     const src = assetHref(reference.targetFile, sourceFile, dynamicPage)
     return `<${wrapper} class="wikilink-embed-content"><img src="${md.utils.escapeHtml(src)}" alt="${md.utils.escapeHtml(reference.text)}"></${wrapper}>`

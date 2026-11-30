@@ -1,4 +1,9 @@
 import path from 'node:path'
+import {
+  foldPath,
+  forEachLineOutsideCodeFence,
+  transformMarkdownOutsideCode
+} from './markdown-utils.mjs'
 
 // These defaults are Crossnote 0.9.31's defaults, which are also MPE 0.8.30's
 // behavior when no workspace or user override exists.
@@ -115,34 +120,6 @@ function isEscaped(source, index) {
   return slashes % 2 === 1
 }
 
-function fenceAt(source, index) {
-  if (index !== 0 && source[index - 1] !== '\n') return null
-  const end = source.indexOf('\n', index)
-  return source.slice(index, end < 0 ? source.length : end).match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? null
-}
-
-function skipFence(source, index, marker) {
-  let cursor = source.indexOf('\n', index)
-  if (cursor < 0) return source.length
-  cursor += 1
-  while (cursor < source.length) {
-    const end = source.indexOf('\n', cursor)
-    const lineEnd = end < 0 ? source.length : end
-    const line = source.slice(cursor, lineEnd)
-    const character = marker[0] === '`' ? '`' : '~'
-    if (line.match(new RegExp(`^ {0,3}${character}{${marker.length},}\\s*$`))) return end < 0 ? source.length : end + 1
-    cursor = end < 0 ? source.length : end + 1
-  }
-  return source.length
-}
-
-function skipCodeSpan(source, index) {
-  let length = 1
-  while (source[index + length] === '`') length += 1
-  const close = source.indexOf('`'.repeat(length), index + length)
-  return close < 0 ? index + length : close + length
-}
-
 function skipMath(source, index) {
   const length = source[index + 1] === '$' ? 2 : 1
   let cursor = index + length
@@ -154,54 +131,49 @@ function skipMath(source, index) {
   return index + 1
 }
 
-// Source-preserving scan used by validation and atomic rename operations. Its
-// closing-delimiter walk is the same as Crossnote's inline wikilink rule.
+// Source-preserving scan used by validation and atomic rename/move operations.
+// Delegates all fenced, blockquote, list, indented, and inline code skipping to
+// the single CommonMark scanner in markdown-utils.mjs.
 export function findInternalReferences(markdown, options = {}) {
   const references = []
-  let cursor = 0
-  while (cursor < markdown.length) {
-    const fence = fenceAt(markdown, cursor)
-    if (fence) {
-      cursor = skipFence(markdown, cursor, fence)
-      continue
-    }
-    if (markdown[cursor] === '`' && !isEscaped(markdown, cursor)) {
-      cursor = skipCodeSpan(markdown, cursor)
-      continue
-    }
-    if (markdown[cursor] === '$' && !isEscaped(markdown, cursor)) {
-      cursor = skipMath(markdown, cursor)
-      continue
-    }
-    const embedded = markdown.startsWith('![[', cursor) && !isEscaped(markdown, cursor + 1)
-    const opening = embedded ? cursor + 1 : cursor
-    if (markdown.startsWith('[[', opening) && !isEscaped(markdown, opening)) {
-      let end = -1
-      let index = opening + 2
-      while (index < markdown.length) {
-        if (markdown[index] === '\\') index += 1
-        else if (markdown.startsWith(']]', index)) {
-          end = index
-          break
-        }
-        index += 1
-      }
-      if (end >= 0) {
-        const content = markdown.slice(opening + 2, end)
-        if (content) references.push({
-          ...processMpeWikilink(content, options),
-          content,
-          embedded,
-          start: cursor,
-          end: end + 2,
-          raw: markdown.slice(cursor, end + 2)
-        })
-        cursor = end + 2
+  transformMarkdownOutsideCode(markdown, (chunk, baseOffset) => {
+    let cursor = 0
+    while (cursor < chunk.length) {
+      if (chunk[cursor] === '$' && !isEscaped(chunk, cursor)) {
+        cursor = skipMath(chunk, cursor)
         continue
       }
+      const embedded = chunk.startsWith('![[', cursor) && !isEscaped(chunk, cursor + 1)
+      const opening = embedded ? cursor + 1 : cursor
+      if (chunk.startsWith('[[', opening) && !isEscaped(chunk, opening)) {
+        let end = -1
+        let index = opening + 2
+        while (index < chunk.length) {
+          if (chunk[index] === '\\') index += 1
+          else if (chunk.startsWith(']]', index)) {
+            end = index
+            break
+          }
+          index += 1
+        }
+        if (end >= 0) {
+          const content = chunk.slice(opening + 2, end)
+          if (content) references.push({
+            ...processMpeWikilink(content, options),
+            content,
+            embedded,
+            start: baseOffset + cursor,
+            end: baseOffset + end + 2,
+            raw: chunk.slice(cursor, end + 2)
+          })
+          cursor = end + 2
+          continue
+        }
+      }
+      cursor += 1
     }
-    cursor += 1
-  }
+    return chunk
+  })
   return references
 }
 
@@ -236,19 +208,33 @@ function rawDestinationWithoutFragment(content, options = {}) {
   return destination
 }
 
-export function replaceReferencesToMovedFile(markdown, sourceFile, oldTargetFile, newTargetFile, notebookRoot, options = {}, outputSourceFile = sourceFile) {
+export function rewriteReferencesForMove(
+  markdown,
+  oldSourceFile,
+  newSourceFile,
+  movedTargetMap,
+  notebookRoot,
+  options = {}
+) {
+  const sourceMovedDir = foldPath(path.dirname(oldSourceFile)) !== foldPath(path.dirname(newSourceFile))
   const references = findInternalReferences(markdown, options)
-    .map((reference) => resolvedReference(reference, sourceFile, notebookRoot, options))
-    .filter((reference) => path.resolve(reference.targetFile) === path.resolve(oldTargetFile))
+    .map((reference) => resolvedReference(reference, oldSourceFile, notebookRoot, options))
   if (!references.length) return markdown
+
   let output = markdown
   for (const reference of references.reverse()) {
     const originalDestination = rawDestinationWithoutFragment(reference.content, options)
-    const hadExtension = Boolean(path.extname(originalDestination)) && !/^\.\d+$/.test(path.extname(originalDestination))
+    if (/^https?:\/\//i.test(originalDestination)) continue
     const rootRelative = originalDestination.startsWith('/')
+    const foldedTarget = foldPath(reference.targetFile)
+    const movedTarget = movedTargetMap.get(foldedTarget)
+    if (!movedTarget && (!sourceMovedDir || rootRelative)) continue
+
+    const finalTarget = movedTarget ?? reference.targetFile
+    const hadExtension = Boolean(path.extname(originalDestination)) && !/^\.\d+$/.test(path.extname(originalDestination))
     let nextDestination = rootRelative
-      ? '/' + path.relative(notebookRoot, newTargetFile).replace(/\\/g, '/')
-      : path.relative(path.dirname(outputSourceFile), newTargetFile).replace(/\\/g, '/')
+      ? '/' + path.relative(notebookRoot, finalTarget).replace(/\\/g, '/')
+      : path.relative(path.dirname(newSourceFile), finalTarget).replace(/\\/g, '/')
     if (!hadExtension && nextDestination.endsWith(MPE_WIKILINK_DEFAULTS.targetFileExtension)) {
       nextDestination = nextDestination.slice(0, -MPE_WIKILINK_DEFAULTS.targetFileExtension.length)
     }
@@ -258,6 +244,11 @@ export function replaceReferencesToMovedFile(markdown, sourceFile, oldTargetFile
     output = output.slice(0, reference.start) + replacement + output.slice(reference.end)
   }
   return output
+}
+
+export function replaceReferencesToMovedFile(markdown, sourceFile, oldTargetFile, newTargetFile, notebookRoot, options = {}, outputSourceFile = sourceFile) {
+  const movedTargetMap = new Map([[foldPath(oldTargetFile), newTargetFile]])
+  return rewriteReferencesForMove(markdown, sourceFile, outputSourceFile, movedTargetMap, notebookRoot, options)
 }
 
 export function internalReferencesToText(markdown, options = {}) {
@@ -277,68 +268,63 @@ export function extractMpeBlockIds(text) {
   const output = []
   const seen = new Set()
   const marker = /\s\^([a-zA-Z0-9_-]+)\s*$/
-  for (const line of text.split('\n')) {
+  forEachLineOutsideCodeFence(text, (line) => {
     const match = marker.exec(line)
-    if (!match || seen.has(match[1])) continue
+    if (!match || seen.has(match[1])) return
     seen.add(match[1])
     output.push({ id: match[1], body: line.slice(0, match.index).trim() })
-  }
+  })
   return output
 }
 
 export function extractMpeHeadings(text, slugify) {
   const output = []
-  let inFence = false
-  let fenceMarker = ''
-  for (const line of text.split('\n')) {
-    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/)
-    if (fenceMatch) {
-      const marker = fenceMatch[1]
-      if (!inFence) {
-        inFence = true
-        fenceMarker = marker[0]
-      } else if (marker[0] === fenceMarker) {
-        inFence = false
-        fenceMarker = ''
-      }
-      continue
-    }
-    if (inFence) continue
+  forEachLineOutsideCodeFence(text, (line) => {
     const headingMatch = line.match(/^(#{1,6})\s+(.+?)\s*$/)
-    if (!headingMatch) continue
+    if (!headingMatch) return
     const headingText = headingMatch[2].replace(/\s*\{[^}]+\}\s*$/, '').trim()
     if (headingText) output.push({ level: headingMatch[1].length, text: headingText, slug: slugify(headingText) })
-  }
+  })
   return output
 }
 
 export function findMpeFragmentTargetLine(text, fragment, slugify) {
   if (!fragment) return -1
-  const lines = text.split('\n')
   const blockMatch = fragment.match(/\^([a-zA-Z0-9_-]+)$/)
   if (blockMatch) {
     const marker = new RegExp(`\\s\\^${blockMatch[1]}\\s*$`)
-    for (let index = 0; index < lines.length; index += 1) {
-      if (marker.test(lines[index])) return index
-    }
+    let found = -1
+    forEachLineOutsideCodeFence(text, (line, index) => {
+      if (marker.test(line)) {
+        found = index
+        return false
+      }
+    })
+    if (found >= 0) return found
   }
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!lines[index].match(/^#{1,6}\s+/)) continue
-    const attributes = lines[index].match(/\{([^}]+)\}\s*$/)?.[1]
+  let explicitMatch = -1
+  forEachLineOutsideCodeFence(text, (line, index) => {
+    if (!line.match(/^#{1,6}\s+/)) return
+    const attributes = line.match(/\{([^}]+)\}\s*$/)?.[1]
     const explicitId = attributes?.match(/(?:^|\s)#([a-zA-Z][\w-]*)/)?.[1]
-    if (explicitId === fragment) return index
-  }
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!lines[index].match(/^#{1,6}\s+/)) continue
-    const heading = lines[index]
+    if (explicitId === fragment) {
+      explicitMatch = index
+      return false
+    }
+  })
+  if (explicitMatch >= 0) return explicitMatch
+
+  let slugMatch = -1
+  forEachLineOutsideCodeFence(text, (line, index) => {
+    if (!line.match(/^#{1,6}\s+/)) return
+    const heading = line
       .replace(/^#+\s+/, '')
       .replace(/\s*\{[^}]+\}\s*$/, '')
       .trim()
-    if (slugify(heading) === fragment) return index
-  }
-  return -1
+    if (slugify(heading) === fragment) {
+      slugMatch = index
+      return false
+    }
+  })
+  return slugMatch
 }
-
-// Kept as a narrow compatibility export for callers/tests while the public
-// meaning is now MPE's target|alias syntax, not a global article identifier.
-export const parseInternalReference = processMpeWikilink

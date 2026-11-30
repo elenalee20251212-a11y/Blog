@@ -22,10 +22,12 @@ tags:
 >   - *1. 环 $A$ 在任意非零素理想 $\mathfrak{p}$ 处的局部化 $A_\mathfrak{p}$ 均为 DVR.*
 >   - *2. 环 $A$ 整闭，且维数 $\le 1$ (即非零素理想均为极大理想).*
 >    
-> 处理ddk环的基本方法是考虑局部. 分式理想定义为 $K$ 的有限生成 $A$-子模, 对任何分式理想 $\mathfrak{a}$ 定义 $v_{\mathfrak{p}}(\mathfrak{a})$ , 满足 $\mathfrak{a}_{\mathfrak{p}}=(\mathfrak{p}A_{\mathfrak{p}})^{v_{\mathfrak{p}}(\mathfrak{a})}$ , 我们将得到
-> - *命题7：每个分式理想 $\mathfrak{a}$ 都可唯一分解为 $\mathfrak{a} = \prod \mathfrak{p}^{v_\mathfrak{p}(\mathfrak{a})}$，只有有限个素理想的指数非零.*
+> 处理ddk环的基本方法是考虑局部. 回忆DDK环中分式理想定义为 $K$ 的有限生成 $A$-子模, 对整环的分式理想总有基本关系 $\mathfrak{a}=\bigcap _{\mathfrak{p}}\mathfrak{a}_{\mathfrak{p}}$ , 因此两个分式理想只要在所有局部化上 $\mathfrak{a}_{\mathfrak{p}}=\mathfrak{b}_{\mathfrak{p}}$, 那么 $\mathfrak{a}=\mathfrak{b}$ . 
+>
+> 对任何分式理想 $\mathfrak{a}$ 定义 $v_{\mathfrak{p}}(\mathfrak{a})$ , 满足 $\mathfrak{a}_{\mathfrak{p}}=(\mathfrak{p}A_{\mathfrak{p}})^{v_{\mathfrak{p}}(\mathfrak{a})}$ , 我们将得到ddk环的唯一分解定理
+> - *命题7：每个分式理想 $\mathfrak{a}$ 都可唯一分解为有限个素理想的乘积, 具体来说 $\mathfrak{a} = \prod \mathfrak{p}^{v_\mathfrak{p}(\mathfrak{a})}$，只有有限个素理想的指数非零.*
 > 
-> 实际上这里分式理想有基本关系 $\mathfrak{a}=\bigcap _{\mathfrak{p}}\mathfrak{a}_{\mathfrak{p}}$ , 因此两个分式理想只要在所有局部化上 $\mathfrak{a}_{\mathfrak{p}}=\mathfrak{b}_{\mathfrak{p}}$, 那么 $\mathfrak{a}=\mathfrak{b}$ . 因此通过局部化可以证明所有ddk环中非零分式理想在乘法下构成群, $\mathfrak{a}$ 的逆是 $(A:\mathfrak{a})$ . 在此基础上, 分式理想取逆将诺特性变为阿廷, 由 prime avoidance 可以证明, ddk环中任何一个非零元素 $x$ 只属于有限个素理想, 几乎所有的 $v_{\mathfrak{p}}(x)$ 等于零. 综合这些就可以证明命题 7.
+> 通过局部化, 可以证明所有ddk环中非零分式理想有乘法逆, $\mathfrak{a}^{-1}$ 是 $(A:\mathfrak{a})$ . 现在这加上诺特保证 $\mathfrak{a}$ 成为有限个素理想乘积, 实际上不断除去 $\mathfrak{a}$ 的素理想因子可以得到严格包含升链, 并且都在 $A$ 中所以终止... 因此几乎所有的 $v_{\mathfrak{p}}(x)$ 等于零. 综合这些就可以证明命题 7.
 >
 > 此外, 由CRT有
 > - *逼近引理 (Approximation Lemma)：给定 $k$ 个不同的素理想 $\mathfrak{p}_i$、元素 $x_i \in K$ 及整数 $n_i$。存在 $x \in K$ 使得对所有 $i$ 都有 $v_{\mathfrak{p}_i}(x - x_i) \ge n_i$，并且对其余未指定的素理想 $\mathfrak{q}$ 有 $v_\mathfrak{q}(x) \ge 0$ .*
@@ -37,13 +39,17 @@ tags:
 > 在 $K$ 上 $v_{\mathfrak{P}}=e_{\mathfrak{P}}v_{\mathfrak{p}}$ , 并且任何以 $w=ev_{\mathfrak{p}}$ 形式延拓了 $v_{\mathfrak{p}}$ 的 $L$ 的离散赋值, 都必定对应某个素理想 $\mathfrak{P}|\mathfrak{p}$ ( 命题11 ). 此外
 > - *命题10：令 $n = [L:K]$ , 则 $B/\mathfrak{p}B$ 是 $n$ 次 $A/\mathfrak{p}$-代数, 且 $n = \sum_{\mathfrak{P} \mid \mathfrak{p}} e_\mathfrak{P} f_\mathfrak{P}$ .*
 >
-> 局部化到DVR上可以证明前者, 后者则通过CRT和线性代数道理证明. 注意命题10依条件 (F) ( 因为需要PID上fg模结构定理 ) . 通过这个式子, 可以证明 Dedekind-Kummer 定理
+> 局部化到DVR上 $B$ 成为秩 $n$ 自由 $A$-模可以证明前者, 后者则来自 $B/\mathfrak{p}B \cong \prod B/\mathfrak{P}^{e_\mathfrak{P}}$ . 注意命题10依赖条件 (F) ( 因为需要PID上fg模结构定理 ) . 这个命题在说 $B/\mathfrak{p}B$ 作为 $A_{\mathfrak{p}}$-模的长度是 $n$
+
+> 定义**包含同态** $i: I_A \to I_B$：$i(\mathfrak{p}) = \mathfrak{p}B = \prod \mathfrak{P}^{e_\mathfrak{P}}$ 和**范数同态** $\mathrm{N}: I_B \to I_A$：$\mathrm{N}(\mathfrak{P}) = \mathfrak{p}^{f_\mathfrak{P}}$ . 二者复合得到 $\mathrm{N}(i(\mathfrak{a})) = \mathfrak{a}^n$ . 对有限长度 $A$-模 $M$ , 取 $M$ 的合成列$$0=M_0\subset M_1\subset \cdots\subset M_m=M$$其中 $M_i/M_{i-1}\cong A/\mathfrak{p}_i$ , 令 $\chi_A(M)=\prod \mathfrak{p}_i$ , Jordan-Holder定理保证了它良定义. 对分式理想 $\mathfrak{a}\subset \mathfrak{b}$,  $\chi_A(\mathfrak{b}/\mathfrak{a})=\mathfrak{a}\mathfrak{b}^{-1}$ , 特别的 $\chi_A(A/\mathfrak{a})=\mathfrak{a}$ . 显然 $\chi$ 和局部化交换. $\chi$ 保持正合列为乘法, 并且在其中universal , 且 $\chi_A(M) = N(\chi_B(M))$ .
+
+> 现在考虑处理一些具体扩张的方法. 我们有 Dedekind-Kummer 定理
 > - *假设 $L=K(\alpha)$ ,  $\alpha\in B$ 且 $B=A[\alpha]$ . 令 $f$ 为 $\alpha$ 的极小多项式, $\mathfrak{p}$ 为 $A$ 中素理想, $k=A/\mathfrak{p}$, 假设 $k[X]$ 中$$\bar{f} = \bar{g}_1^{e_1} \cdots \bar{g}_r^{e_r}$$令 $\mathfrak{q}_i=(\mathfrak{p},g_i(\alpha))$ , 则 $\mathfrak{p}B$ 在 $B$ 中的素理想分解为$$\mathfrak{p}B = \mathfrak{q}_1^{e_1} \cdots \mathfrak{q}_r^{e_r}$$*
 >
 > 此外, 我们可以考虑 $A$ 是DVR的局部情形. 设 $f \in A[X]$ , 考虑单扩张 $B_f = A[X]/(f)$ . 首先我们有局部版本的 Dedekind-Kummer 定理 : Nakayama 保证极大理想都得包含 $\mathfrak{m}$ ( 这只需要 $A$ local ) , 因此如果 $\bar{f}$ 在 $k[X]$ 中有因式分解 $\prod {\bar{g_i}}^{e_i}$ , 则 $B_f$ 中极大理想都形如 $(\mathfrak{m},g_i)$ . 
 >
 > 而对非分歧/完全分歧情况: 
-> - **命题15, 16**：对DVR $A$ 的剩余域 $k$ 的任何单扩张 $l/k$ , 它的本原元之极小多项式 $\bar{f}$ 的每个首一提升都对应了一个 $K[X]$ 中不可约多项式, 从而对应单扩张 $L=K[X]/(f)$ . $A$ 在 $L$ 中的整闭包是 $B_f=A[X]/(f)$ , 极大理想是 $\mathfrak{m}B_f$ ( 也就是 $e_{\mathfrak{m}}=1$ ). 
+> - **命题15, 16**：对DVR $A$ 的剩余域 $k$ 的任何有限单扩张 $l/k$ , 它的本原元之极小多项式 $\bar{f}$ 的每个首一提升都对应了一个 $K[X]$ 中不可约多项式, 从而对应单扩张 $L=K[X]/(f)$ . $A$ 在 $L$ 中的整闭包是 $B_f=A[X]/(f)$ , 极大理想是 $\mathfrak{m}B_f$ ( 也就是 $e_{\mathfrak{m}}=1$ ). 
 > 
 > 作为推论, 这个对应是满的, 也就是对 $A$ 在 $L/K$ 中的整闭包 $B$ 是DVR的情形, 如果剩余域是单扩张且和 $L/K$ 扩张次数相同 ( 这要求 $f_{\mathfrak{m}}=n$ 且 $e_{\mathfrak{m}}=1$ ), 那么一定具有 $B_f$ 形式 ( 任何 $l/k$ 本原元在 $B$ 中的提升的极小多项式都是符合要求的 $f$.. ). 此外, 如果 $l/k$ 可分, 那么 $L/K$ 非分歧.
 > - **命题17, 18**：假设 $L/K$ 是 $n$ 次有限扩张, $B$ 是DVR且 $L/K$ 完全分歧 ( 对应分歧次数为 $n$ ) , 那么 $B=A[x]$ , 这样的 $x$ 可以在 $B$ 的uniformizer中任取, 其特征多项式都有 $X^n + a_1 X^{n-1} + \dots + a_n$ 的形式, 其中 $a_i \in \mathfrak{m}, a_n \notin \mathfrak{m}^2$ ( Eisenstein多项式 ) 形式. 反之具有特征多项式是Eisenstein多项式的 $x$ 一定生成完全分歧的 $n$ 次扩张, $A$ 的整闭包是 $A[X]/f$ .
@@ -124,19 +130,15 @@ $\square$
 
 (ii)$\implies$(i) 局部化保持维数不增和整闭 ( 实际上局部化与整闭包交换 ) ，直接应用命题3即可. $\square$
 
-> 注: (i)$\implies$(ii) 中事实上证明了 $\mathfrak{a}=\bigcap _{\mathfrak{p}}\mathfrak{a}_{\mathfrak{p}}$ , 对任意分式理想 $\mathfrak{a}$ 成立.
+> 注: (i)$\implies$(ii) 中事实上证明了整环中 $\mathfrak{a}=\bigcap _{\mathfrak{p}}\mathfrak{a}_{\mathfrak{p}}$ , 对任意分式理想 $\mathfrak{a}$ 成立. 因此两个分式理想相等当且仅当它们在一切素理想处局部化相等.
 
 **命题5**：戴德金环中所有非零分式理想在乘法下构成群, 具体来说 $\mathfrak{a}$ 的逆是 $(A:\mathfrak{a})$ . 
 
 **证明**：在DVR中分式理想具有 $(\pi^n)$ 形式自然可逆. 而 $(\mathfrak{a}\mathfrak{b})_{\mathfrak{p}}=\mathfrak{a}_{\mathfrak{p}} \mathfrak{b}_{\mathfrak{p}}$ , $(\mathfrak{a}:\mathfrak{b})_{\mathfrak{p}}=(\mathfrak{a}_{\mathfrak{p}}:\mathfrak{b}_{\mathfrak{p}})$ . 而如上注释所述, $\mathfrak{a}(A:\mathfrak{a})$ 在任何素理想 $\mathfrak{p}$ 处的局部化是 $A_{\mathfrak{p}}$ , 因此 $\mathfrak{a}(A:\mathfrak{a})=A$ . $\square$ 
 
-**命题6**：戴德金环中任何一个非零元素 $x$ 只属于有限个素理想, 因此几乎所有的 $v_{\mathfrak{p}}(x)$ 等于零. 
+**命题6**：戴德金环中任何一个非零理想 $\mathfrak{a}$ 只包含于有限个素理想, 因此几乎所有的 $v_{\mathfrak{p}}(x)$ 等于零. 实际上它等于有限个素理想乘积.
 
-**证明**：由于分式理想逆使包含关系反序, 而 $x^{-1}A$ 诺特, 所以包含 $x$ 的分式理想满足降链条件. 考虑降链
-
-$$\mathfrak{p}_1\supset \mathfrak{p}_1\cap \mathfrak{p}_2\supset \cdots \supset\mathfrak{p}_1\cap \cdots\cap  \mathfrak{p}_k\supset \cdots$$
-
-稳定, 则任意 $\mathfrak{p}_i$ 包含在 $\mathfrak{p}_1\cap \cdots\cap  \mathfrak{p}_k$ , 从而等于某个 $\mathfrak{p}_i$ . $\square$
+**证明**：这里和诺特整环元素可以分解为有限不可约元乘积无异. 具体来说, 对任何理想 $\mathfrak{a}$ , 不断除去它的素理想因子 ( 也就是 $\mathfrak{a}$ 不等于 $A$ 就包含于某个素理想 $\mathfrak{p}_i$ ) 得到$$\mathfrak{a}\subset \mathfrak{a}\mathfrak{p}_1^{-1}\subset \mathfrak{a}\mathfrak{p}_1^{-1}\mathfrak{p}_2^{-1}\subset \cdots\subset A$$考虑局部化知道是 $A$ 中严格升链, 因此稳定, 就能得到 $\mathfrak{a}$ 是有限个素理想乘积. $\square$
 
 可以对任何理想 $\mathfrak{a}$ 定义 $v_{\mathfrak{p}}(\mathfrak{a})$ , 满足 $\mathfrak{a}_{\mathfrak{p}}=(\mathfrak{p}A_{\mathfrak{p}})^{v_{\mathfrak{p}}(\mathfrak{a})}$ .
 
@@ -181,15 +183,17 @@ v_{\mathfrak{p}}(xA) &= v_{\mathfrak{p}}(x)
 
 **命题9**：若 $A$ 是戴德金环，则 $B$ 也是戴德金环.
 
-**证明**：只需证明 $\dim B\leqslant 1$ , 这只需如下引理
+**证明**：此时诺特整闭整环自动成立. 还需证明 $\dim B\leqslant 1$ , 这只需如下引理
 
-**引理2** 若 $B$ 中两素理想 $\mathfrak{P}, \mathfrak{Q}$ 满足 $\mathfrak{P} \subset \mathfrak{Q}$ 且 $\mathfrak{P} \cap A = \mathfrak{Q} \cap A$，那么 $\mathfrak{P} = \mathfrak{Q}$
+**引理2**：若 $B$ 是 $A$ 的整扩张, $B$ 中两素理想 $\mathfrak{P}, \mathfrak{Q}$ 满足 $\mathfrak{P} \subset \mathfrak{Q}$ 且 $\mathfrak{P} \cap A = \mathfrak{Q} \cap A$，则 $\mathfrak{P} = \mathfrak{Q}$ ; 因此 $\dim B\leqslant \dim A$ .
 
 商去 $\mathfrak{P}$ 从而可以假设 $\mathfrak{P}=0$ . 如果 $\mathfrak{P}\ne \mathfrak{Q}$ , 取非零的 $x\in \mathfrak{Q}$ , $x$ 有极小多项式
 
 $$x^n+a_{n-1}x^{n-1}+\cdots+a_0=0$$
 
-极小所以 $a_0\ne 0$ , 而 $a_0\in xB$ 从而 $a_0\in \mathfrak{Q}\cap A$ , 与 $\mathfrak{Q}\cap A=\mathfrak{P}\cap A=0$ 矛盾. $\square$ 
+极小所以 $a_0\ne 0$ , 而 $a_0\in xB\subset \mathfrak{Q}\cap A$ , 与 $\mathfrak{Q}\cap A=\mathfrak{P}\cap A=0$ 矛盾. $\square$ 
+
+> 注: 引理2中如果不商 $\mathfrak{P}$ , 那么过程会变成取化零多项式并且 $a_0\in \mathfrak{P}$ , 从而 $x(x^{n-1}+\cdots+a_1)\in \mathfrak{P}$ , 然后递归下去可得 $x\in \mathfrak{P}$ , 矛盾.
 
 **分歧指数与剩余次数**： $\mathfrak{p}B\subset \mathfrak{P}$ 记为 $\mathfrak{P} \mid \mathfrak{p}$ (或称为 $\mathfrak{P}$ 在 $\mathfrak{p}$ 之上) . 分解得到 $\mathfrak{p}B = \prod \mathfrak{P}^{e_\mathfrak{P}}$ , $e_\mathfrak{P}$ 称为 $\mathfrak{P}$ 的**分歧指数** . 扩张次数 $f_\mathfrak{P} = [B/\mathfrak{P} : A/\mathfrak{p}]$ 称为 $\mathfrak{P}$ 的**剩余次数** . 如果只有唯一的素理想 $\mathfrak{P}$ 整除 $\mathfrak{p}$ 且 $f_{\mathfrak{P}}=1$ 时, 称 $L/K$ 在 $\mathfrak{p}$ 处**完全分歧**. 如果 $e_{\mathfrak{P}}=1$ 且 $B/\mathfrak{P}$ 在 $A/\mathfrak{p}$ 上可分, 则称 $L/K$ 在 $\mathfrak{p}$ 上 ($\mathfrak{p}$ 处) **非分歧**.
 

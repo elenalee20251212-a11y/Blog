@@ -17,8 +17,4 @@ export function categoryByPath(relativePath) {
   return catalog.categories.find((category) => category.route === `/categories/${id}/`)
 }
 
-export function categoryById(id) {
-  return catalog.categories.find((category) => category.id === id)
-}
-
 export { catalog }

@@ -34,6 +34,10 @@ tree:
             title: Fulton 代数曲线
           - id: mit-18-875
             title: MIT 18.875
+          - id: scholze-ag1
+            title: Scholze 代数几何 I
+          - id: scholze-ag2
+            title: Scholze 代数几何 II
           - id: algebraic-geometry-topics
             title: 其它
       - id: number-theory

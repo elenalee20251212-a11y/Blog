@@ -1,13 +1,24 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import matter from 'gray-matter'
 import MiniSearch from 'minisearch'
 import { defineConfig } from 'vitepress'
-import { ARTICLE_ROOT, buildCatalogData, CATEGORY_ROOT, readAllArticles, readCategoryDefinitions, readSite, SITE_CONFIG_PATH, SITE_ROOT } from '../../scripts/site-lib.mjs'
-import { renderAllTikz, tikzCacheKey } from '../../scripts/render-tikz.mjs'
+import {
+  ARTICLE_ROOT,
+  buildCatalogData,
+  CATEGORY_ROOT,
+  getContentStore,
+  isMainArticleFile,
+  isMainCategoryFile,
+  isPathInsideDirectory,
+  readSite,
+  SITE_CONFIG_PATH,
+  SITE_ROOT,
+  TREE_CONFIG_PATH
+} from '../../scripts/site-lib.mjs'
+import { isTikzFenceInfo, preserveTikzFenceInfo, renderAllTikz, tikzCacheKey } from '../../scripts/render-tikz.mjs'
 import { renderSiteSettings } from '../../scripts/render-site-settings.mjs'
-import { BLOG_SERVER_ID, DEFAULT_DEV_PORT } from '../../scripts/dev-server.mjs'
+import { DEFAULT_DEV_PORT, registerBlogLifecycleMiddleware } from '../../scripts/dev-server.mjs'
 import { markdownPreviewEnhancedMath } from './markdown-mpe-math.mjs'
 import {
   markdownPreviewEnhancedCore,
@@ -15,7 +26,6 @@ import {
   markdownPreviewEnhancedSlugify
 } from './markdown-mpe-core.mjs'
 import { internalReferences } from './markdown-internal-references.mjs'
-import { internalReferencesToText } from '../../scripts/internal-references.mjs'
 
 const virtualCatalog = 'virtual:blog-catalog'
 const resolvedVirtualCatalog = `\0${virtualCatalog}`
@@ -33,8 +43,7 @@ const brand = site.brand ?? {}
 const brandMark = typeof brand.mark === 'string' ? brand.mark : ''
 renderSiteSettings({ quiet: true })
 
-function buildThemeSidebar() {
-  const catalog = buildCatalogData()
+function buildThemeSidebar(catalog = buildCatalogData({ refresh: true })) {
   const categoriesByRoute = new Map(catalog.categories.map((category) => [category.route, category]))
   const articlesById = new Map(catalog.articles.map((article) => [article.id, article]))
 
@@ -60,32 +69,8 @@ function buildThemeSidebar() {
     .map((root) => ({ ...categoryItem(root), collapsed: true }))
 }
 
-function registerServerLifecycle(server) {
-  server.middlewares.use('/__blog_status', (request, response, next) => {
-    if (request.method !== 'GET') return next()
-    response.statusCode = 200
-    response.setHeader('Content-Type', 'application/json; charset=utf-8')
-    response.end(JSON.stringify({ id: BLOG_SERVER_ID }))
-  })
-  server.middlewares.use('/__blog_close', (request, response, next) => {
-    if (request.method !== 'POST') return next()
-    response.statusCode = 202
-    response.end()
-    setTimeout(() => server.close(), 50)
-  })
-}
-
-function searchableText(markdown, extra = '') {
-  const text = internalReferencesToText(matter(markdown).content)
-    .replace(/```tikz[\s\S]*?```/g, ' ')
-    .replace(/```[^\n]*\n([\s\S]*?)```/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/[`*_>#|~-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return `${extra} ${text}`.trim()
+function isNamedContentSource(file) {
+  return isMainArticleFile(file) || isMainCategoryFile(file)
 }
 
 function tokenizeSearchText(value) {
@@ -111,26 +96,26 @@ function buildSearchIndex() {
   })
   const base = (process.env.BASE_PATH || '/').replace(/\/?$/, '/')
   const route = (value) => `${base}${value}`.replace(/\/{2,}/g, '/')
-  const taxonomy = readCategoryDefinitions()
+  const store = getContentStore({ refresh: true })
 
-  for (const category of taxonomy.definitions) {
-    const lineage = category.ids.map((_, depth) => taxonomy.byPath.get(category.ids.slice(0, depth + 1).join('/'))?.title).filter(Boolean)
+  for (const category of store.categories) {
+    const lineage = category.ids.map((_, depth) => store.getCategory(category.ids.slice(0, depth + 1).join('/'))?.title).filter(Boolean)
     index.add({
       id: route(`categories/${category.path}/`),
       title: category.title,
       titles: lineage.slice(0, -1),
-      text: searchableText(fs.readFileSync(category.file, 'utf8'), lineage.join(' '))
+      text: `${lineage.join(' ')} ${category.searchText}`.trim()
     })
   }
-  for (const article of readAllArticles()) {
-    const category = taxonomy.byPath.get(article.frontmatter.category)
-    const lineage = category?.ids.map((_, depth) => taxonomy.byPath.get(category.ids.slice(0, depth + 1).join('/'))?.title).filter(Boolean) ?? []
+  for (const article of store.publishedArticles) {
+    const category = store.getCategory(article.frontmatter.category)
+    const lineage = category?.ids.map((_, depth) => store.getCategory(category.ids.slice(0, depth + 1).join('/'))?.title).filter(Boolean) ?? []
     const tags = Array.isArray(article.frontmatter.tags) ? article.frontmatter.tags : []
     index.add({
       id: route(`articles/${article.id}/`),
       title: article.frontmatter.title,
       titles: lineage,
-      text: searchableText(fs.readFileSync(article.file, 'utf8'), `${lineage.join(' ')} ${tags.join(' ')}`)
+      text: `${lineage.join(' ')} ${tags.join(' ')} ${article.searchText}`.trim()
     })
   }
   return JSON.stringify(index)
@@ -180,22 +165,25 @@ function searchIndexPlugin() {
   }
 }
 
-function isNamedContentSource(file) {
-  const resolved = path.resolve(file)
-  const insideArticles = path.relative(ARTICLE_ROOT, resolved)
-  const insideCategories = path.relative(CATEGORY_ROOT, resolved)
-  const inside = (relative) => relative && !relative.startsWith('..') && !path.isAbsolute(relative)
-  return path.extname(resolved) === '.md'
-    && path.basename(resolved, '.md') === path.basename(path.dirname(resolved))
-    && (inside(insideArticles) || inside(insideCategories))
-}
-
 function catalogPlugin() {
-  const signatures = new Map()
   let restartTimer
   let catalogReloadTimer
 
   function reloadCatalog(server) {
+    const nextCatalog = buildCatalogData({ refresh: true })
+    // Keep VitePress live siteData (sidebar, title, description) in sync during dev
+    // so adding/renaming articles or editing site.yml updates the left sidebar too.
+    const siteData = server.config?.vitepress?.site
+    if (siteData) {
+      siteData.title = nextCatalog.site?.title || siteData.title
+      siteData.description = nextCatalog.site?.description || siteData.description
+      if (siteData.themeConfig) {
+        siteData.themeConfig.sidebar = buildThemeSidebar(nextCatalog)
+      }
+      const siteDataMod = server.moduleGraph.getModuleById('/@siteData')
+        ?? server.moduleGraph.getModuleById('\0/@siteData')
+      if (siteDataMod) server.moduleGraph.invalidateModule(siteDataMod)
+    }
     const module = server.moduleGraph.getModuleById(resolvedVirtualCatalog)
     if (module) server.moduleGraph.invalidateModule(module)
     server.ws.send({ type: 'full-reload', path: '*' })
@@ -205,7 +193,7 @@ function catalogPlugin() {
     clearTimeout(restartTimer)
     restartTimer = setTimeout(() => {
       const now = new Date()
-      const article = isInside(file, ARTICLE_ROOT)
+      const article = isPathInsideDirectory(ARTICLE_ROOT, file)
       const pathsFile = article ? ARTICLE_PATHS_FILE : CATEGORY_PATHS_FILE
       const dependencyFile = article ? ARTICLE_ROUTES_FILE : CATEGORY_ROUTES_FILE
       fs.utimesSync(pathsFile, now, now)
@@ -220,17 +208,8 @@ function catalogPlugin() {
     }
   }
 
-  function isInside(file, directory) {
-    const relative = path.relative(directory, file)
-    return relative && !relative.startsWith('..') && !path.isAbsolute(relative)
-  }
-
-  function isNamedContentFile(file) {
-    return path.extname(file) === '.md' && path.basename(file, '.md') === path.basename(path.dirname(file))
-  }
-
   function syncContent() {
-    const result = spawnSync(process.execPath, [path.join(SITE_ROOT, 'scripts', 'categories.mjs'), 'sync'], {
+    const result = spawnSync(process.execPath, [path.join(SITE_ROOT, 'scripts', 'categories.mjs'), 'sync', '--quiet-unchanged'], {
       cwd: SITE_ROOT,
       encoding: 'utf8',
       env: { ...process.env, BLOG_SKIP_DEV_NOTIFICATION: '1' }
@@ -240,43 +219,53 @@ function catalogPlugin() {
       throw new Error(message || '博客内容同步失败。')
     }
     const report = result.stdout.trim()
-    if (report && !report.includes('没有发现文章或分类变化')) console.log(`\n${report}`)
+    if (report) console.log(`\n${report}`)
   }
 
-  function metadataSignature(file) {
-    if (!fs.existsSync(file) || !isNamedContentFile(file)) return ''
-    const parsed = matter(fs.readFileSync(file, 'utf8'))
-    if (isInside(file, CATEGORY_ROOT)) {
-      return JSON.stringify({ data: parsed.data, content: parsed.content })
+  function entrySignature(store, file) {
+    const article = store.getArticleByFile(file)
+    if (article) {
+      const { title, date, tags, articleId, category, order, categoryNote, draft } = article.frontmatter
+      return {
+        signature: JSON.stringify({ title, date, tags, articleId, category, order, categoryNote, draft: Boolean(draft) }),
+        category: String(category ?? '')
+      }
     }
-    if (isInside(file, ARTICLE_ROOT)) {
-      const { title, date, tags, articleId, category, order, categoryNote } = parsed.data
-      return JSON.stringify({ title, date, tags, articleId, category, order, categoryNote })
+    const category = store.getCategoryByFile(file)
+    if (category) {
+      return { signature: JSON.stringify({ frontmatter: category.frontmatter, hash: category.hash }), category: '' }
     }
-    return ''
+    return null
   }
 
-  function prime(directory) {
-    if (!fs.existsSync(directory)) return
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      const full = path.join(directory, entry.name)
-      if (entry.isDirectory()) prime(full)
-      else if (entry.isFile() && isNamedContentFile(full)) signatures.set(full, metadataSignature(full))
+  async function renderMissingTikzForFile(store, file) {
+    const entry = store.getArticleByFile(file) ?? store.getCategoryByFile(file)
+    const tikzBlocks = entry?.tikzBlocks ?? []
+    if (!tikzBlocks.length) return
+    const tikzDir = path.join(SITE_ROOT, '.cache', 'tikz')
+    if (tikzBlocks.some((block) => !fs.existsSync(path.join(tikzDir, `${block.hash}.svg`)))) {
+      await renderAllTikz({ quiet: true })
     }
   }
 
   return {
     name: 'blog-catalog',
+    enforce: 'pre',
     async handleHotUpdate(context) {
       const resolved = path.resolve(context.file)
-      if (!isNamedContentFile(resolved)) return
-      if (!isInside(resolved, ARTICLE_ROOT) && !isInside(resolved, CATEGORY_ROOT)) return
-      if (isInside(resolved, ARTICLE_ROOT)) syncContent()
-      const next = metadataSignature(resolved)
-      const previous = signatures.get(resolved)
-      signatures.set(resolved, next)
-      refreshDynamicRoutes(resolved, context.server, next !== previous)
-      if (next !== previous) {
+      if (!isNamedContentSource(resolved)) return
+      const store = getContentStore()
+      const previous = entrySignature(store, resolved)
+      store.refreshFile(resolved, { persist: true })
+      const next = entrySignature(store, resolved)
+      await renderMissingTikzForFile(store, resolved)
+      if (isMainArticleFile(resolved) && previous?.category !== next?.category) {
+        syncContent()
+        store.refresh({ persist: true })
+      }
+      const metadataChanged = !previous || !next || next.signature !== previous.signature
+      refreshDynamicRoutes(resolved, context.server, metadataChanged)
+      if (metadataChanged) {
         return []
       }
     },
@@ -285,72 +274,69 @@ function catalogPlugin() {
     },
     load(id) {
       if (id === resolvedVirtualCatalog) {
-        return `export default ${JSON.stringify(buildCatalogData())}`
+        return `export default ${JSON.stringify(buildCatalogData({ refresh: true }))}`
       }
     },
     configureServer(server) {
-      prime(ARTICLE_ROOT)
-      prime(CATEGORY_ROOT)
-      server.watcher.add([SITE_CONFIG_PATH, ARTICLE_ROOT, CATEGORY_ROOT])
-      registerServerLifecycle(server)
-      server.middlewares.use('/__blog_refresh', (request, response, next) => {
-        if (request.method !== 'POST') return next()
-        response.statusCode = 204
-        response.end()
-        clearTimeout(catalogReloadTimer)
-        catalogReloadTimer = setTimeout(() => {
-          server.moduleGraph.invalidateAll()
-          reloadCatalog(server)
-        }, 120)
+      getContentStore({ refresh: true })
+      server.watcher.add([SITE_CONFIG_PATH, TREE_CONFIG_PATH, ARTICLE_ROOT, CATEGORY_ROOT])
+      registerBlogLifecycleMiddleware(server, {
+        onRefresh() {
+          clearTimeout(catalogReloadTimer)
+          catalogReloadTimer = setTimeout(() => {
+            getContentStore({ refresh: true })
+            server.moduleGraph.invalidateAll()
+            reloadCatalog(server)
+          }, 120)
+        }
       })
       server.watcher.on('change', async (file) => {
         const resolved = path.resolve(file)
         if (resolved === SITE_CONFIG_PATH) {
           renderSiteSettings({ quiet: true })
           reloadCatalog(server)
+        } else if (resolved === TREE_CONFIG_PATH) {
+          syncContent()
+          getContentStore({ refresh: true })
+          refreshDynamicRoutes(CATEGORY_ROOT, server, true)
         }
       })
       server.watcher.on('add', async (file) => {
         const resolved = path.resolve(file)
-        if (!isNamedContentFile(resolved)) return
-        if (!isInside(resolved, ARTICLE_ROOT) && !isInside(resolved, CATEGORY_ROOT)) return
-        if (isInside(resolved, ARTICLE_ROOT)) syncContent()
-        if (signatures.has(resolved)) return
-        signatures.set(resolved, metadataSignature(resolved))
+        if (!isNamedContentSource(resolved)) return
+        const store = getContentStore()
+        const existed = Boolean(store.getArticleByFile(resolved) ?? store.getCategoryByFile(resolved))
+        if (isMainArticleFile(resolved)) syncContent()
+        store.refresh({ persist: true })
+        if (existed) return
         refreshDynamicRoutes(resolved, server, true)
       })
       server.watcher.on('unlink', async (file) => {
         const resolved = path.resolve(file)
-        if (!signatures.has(resolved)) return
-        signatures.delete(resolved)
-        if (isInside(resolved, ARTICLE_ROOT)) syncContent()
+        const store = getContentStore()
+        const existed = Boolean(store.getArticleByFile(resolved) ?? store.getCategoryByFile(resolved))
+        if (!existed) return
+        if (isPathInsideDirectory(ARTICLE_ROOT, resolved)) syncContent()
+        store.refresh({ persist: true })
         refreshDynamicRoutes(resolved, server, true)
       })
-    }
-  }
-}
-
-function tikzHotUpdatePlugin() {
-  return {
-    name: 'blog-tikz-hot-update',
-    enforce: 'pre',
-    async handleHotUpdate(context) {
-      if (context.file.endsWith('.md')) await renderAllTikz({ quiet: true })
     }
   }
 }
 
 function tikzFence(md) {
+  preserveTikzFenceInfo(md)
   const fallback = md.renderer.rules.fence
   md.renderer.rules.fence = (tokens, index, options, env, self) => {
     const token = tokens[index]
-    if (token.info.trim().split(/\s+/)[0] !== 'tikz') {
+    const rawInfo = token.meta?.tikzRawInfo ?? token.info
+    if (!isTikzFenceInfo(rawInfo)) {
       return fallback(tokens, index, options, env, self)
     }
     // Markdown-it normalizes line endings before producing fence tokens.
     // tikzCacheKey 使用与预渲染器相同的规范化与围栏属性，保证 Windows
     // 本地检出和 GitHub 的 Linux 运行器指向同一个缓存图。
-    const hash = tikzCacheKey(token.content, token.info)
+    const hash = tikzCacheKey(token.content, rawInfo)
     const file = path.join(SITE_ROOT, '.cache', 'tikz', `${hash}.svg`)
     if (!fs.existsSync(file)) {
       throw new Error(`TikZ cache missing for ${env.path ?? 'unknown page'}; run npm run tikz`)
@@ -375,6 +361,9 @@ function tikzFence(md) {
   }
 }
 
+const initialCatalog = buildCatalogData({ refresh: true })
+const defaultCategoryNavLink = initialCatalog.categories.find((category) => category.lineage.length === 1)?.route ?? '/categories/mathematics/'
+
 export default defineConfig({
   lang: 'zh-CN',
   title: site.title || "Elena's Blog",
@@ -384,13 +373,11 @@ export default defineConfig({
   cleanUrls: true,
   srcExclude: [
     'drafts/**',
-    'articles/[A-Za-z0-9-]*/[A-Za-z0-9-]*.md',
-    'categories/[A-Za-z0-9-]*/[A-Za-z0-9-]*.md',
-    'categories/[A-Za-z0-9-]*/[A-Za-z0-9-]*/[A-Za-z0-9-]*.md',
-    'categories/[A-Za-z0-9-]*/[A-Za-z0-9-]*/[A-Za-z0-9-]*/[A-Za-z0-9-]*.md'
+    'articles/!(\\[__article_page\\])/**/*.md',
+    'categories/!(\\[__category_path\\])/**/*.md'
   ],
   lastUpdated: true,
-  sitemap: { hostname: process.env.SITE_HOSTNAME || 'https://deideidei.github.io' },
+  sitemap: { hostname: process.env.SITE_HOSTNAME || site.deploy?.siteUrl || 'https://elenalee20251212-a11y.github.io/Blog/' },
   head: [
     ['meta', { name: 'theme-color', content: '#fcfbf7' }],
     ['meta', { name: 'color-scheme', content: 'light' }],
@@ -420,10 +407,10 @@ export default defineConfig({
       : false,
     nav: [
       { text: '首页', link: '/' },
-      { text: '分类', link: '/categories/mathematics/' },
+      { text: '分类', link: defaultCategoryNavLink },
       { text: '标签', link: '/tags/' }
     ],
-    sidebar: buildThemeSidebar(),
+    sidebar: buildThemeSidebar(initialCatalog),
     outline: { level: [2, 4], label: '本文目录' },
     returnToTopLabel: '回到顶部',
     sidebarMenuLabel: '全部分类',
@@ -447,7 +434,7 @@ export default defineConfig({
     }
   },
   vite: {
-    plugins: [searchIndexPlugin(), tikzHotUpdatePlugin(), catalogPlugin()],
+    plugins: [searchIndexPlugin(), catalogPlugin()],
     server: { host: '127.0.0.1', port: devPort, strictPort: true },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true }
   }

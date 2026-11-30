@@ -96,7 +96,7 @@ function mpeMathBlock(state, startLine, endLine, silent) {
   return true
 }
 
-export function markdownPreviewEnhancedMath(md) {
+export function markdownPreviewEnhancedMath(md, { onError } = {}) {
   const renderMath = (content, displayMode) => {
     try {
       const html = katex.renderToString(content, {
@@ -113,6 +113,7 @@ export function markdownPreviewEnhancedMath(md) {
           `${open}${source.replaceAll('{', '&#123;').replaceAll('}', '&#125;')}${close}`
       )
     } catch (error) {
+      if (typeof onError === 'function') onError(error, content, displayMode)
       return `<span class="mpe-math-error" style="color: #ee7f49; font-weight: 500;">${md.utils.escapeHtml(String(error))}</span>`
     }
   }
@@ -138,11 +139,19 @@ export function markdownPreviewEnhancedMath(md) {
   }
 }
 
+function isEscaped(source, position) {
+  let slashes = 0
+  for (let cursor = position - 1; cursor >= 0 && source[cursor] === '\\'; cursor -= 1) {
+    slashes += 1
+  }
+  return slashes % 2 === 1
+}
+
 function replaceDelimited(html, openTag, closeTag, displayMode, render) {
   let output = ''
   let position = 0
   while (position < html.length) {
-    if (!html.startsWith(openTag, position)) {
+    if (!html.startsWith(openTag, position) || isEscaped(html, position)) {
       output += html[position]
       position += 1
       continue
@@ -158,6 +167,52 @@ function replaceDelimited(html, openTag, closeTag, displayMode, render) {
 
     output += render(html.slice(contentStart, contentEnd).trim(), displayMode)
     position = contentEnd + closeTag.length
+  }
+  return output
+}
+
+function findMatchingTagEnd(html, tagName, from) {
+  const tagPattern = new RegExp(`<(\\/?)${tagName}\\b[^>]*>`, 'gi')
+  tagPattern.lastIndex = from
+  let depth = 1
+  let match
+  while ((match = tagPattern.exec(html))) {
+    const token = match[0]
+    if (match[1] === '/') {
+      depth -= 1
+      if (depth === 0) return tagPattern.lastIndex
+    } else if (!/\/\s*>$/.test(token)) {
+      depth += 1
+    }
+  }
+  return -1
+}
+
+function protectRenderedMathBlocks(html, renderedBlocks) {
+  const openPattern = /<(div|span)\b[^>]*\bclass\s*=\s*(?:"[^"]*\b(?:mathjax-exps|math-display|katex-display)\b[^"]*"|'[^']*\b(?:mathjax-exps|math-display|katex-display)\b[^']*')[^>]*>/gi
+  let output = ''
+  let cursor = 0
+  while (cursor < html.length) {
+    openPattern.lastIndex = cursor
+    const match = openPattern.exec(html)
+    if (!match) {
+      output += html.slice(cursor)
+      break
+    }
+    const start = match.index
+    const tagName = match[1]
+    const afterOpen = openPattern.lastIndex
+    const end = /\/\s*>$/.test(match[0]) ? afterOpen : findMatchingTagEnd(html, tagName, afterOpen)
+    if (end < 0) {
+      output += html.slice(cursor, afterOpen)
+      cursor = afterOpen
+      continue
+    }
+    output += html.slice(cursor, start)
+    const marker = `\u0000MPE_RENDERED_${renderedBlocks.length}\u0000`
+    renderedBlocks.push(html.slice(start, end))
+    output += marker
+    cursor = end
   }
   return output
 }
@@ -179,14 +234,7 @@ function renderMathInHtml(html, render) {
   }
 
   const renderedBlocks = []
-  output = output.replace(
-    /<(div|span)\b[^>]*class\s*=\s*"[^"]*\b(mathjax-exps|math-display|katex-display)\b[^"]*"[^>]*>[\s\S]*?<\/\1>/gi,
-    (value) => {
-      const marker = `\u0000MPE_RENDERED_${renderedBlocks.length}\u0000`
-      renderedBlocks.push(value)
-      return marker
-    }
-  )
+  output = protectRenderedMathBlocks(output, renderedBlocks)
   for (const [openTag, closeTag] of INLINE_DELIMITERS) {
     output = replaceDelimited(output, openTag, closeTag, false, render)
   }
@@ -202,6 +250,7 @@ function renderMathInHtml(html, render) {
 export const mathCompatibilityInternals = {
   delimiterAt,
   findDelimiter,
+  protectRenderedMathBlocks,
   renderMathInHtml,
   mpeMathBlock,
   mpeMathInline

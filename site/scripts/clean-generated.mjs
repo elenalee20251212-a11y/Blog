@@ -1,24 +1,36 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { SITE_ROOT } from './site-lib.mjs'
+import { CONTENT_STORE_CACHE_PATH } from './content-store.mjs'
+import {
+  DEFAULT_DEV_PORT,
+  DEFAULT_PREVIEW_PORT,
+  LAST_DEV_PORT,
+  LAST_PREVIEW_PORT,
+  probeBlogServer
+} from './dev-server.mjs'
+import { CONTENT_ROOT, SITE_ROOT } from './site-lib.mjs'
 
-const generatedDirectories = [
-  path.join(SITE_ROOT, 'content', '.vitepress', 'dist'),
-  path.join(SITE_ROOT, 'content', '.vitepress', 'cache')
+const generatedPaths = [
+  path.join(CONTENT_ROOT, '.vitepress', 'dist'),
+  path.join(CONTENT_ROOT, '.vitepress', 'cache'),
+  CONTENT_STORE_CACHE_PATH
 ]
 
-try {
-  const response = await fetch('http://127.0.0.1:5173/', { signal: AbortSignal.timeout(800) })
-  if (response.ok) {
-    console.error('5173 端口上的本地网站仍在运行。在运行 node blog.mjs server 的命令行窗口中按 Ctrl+C 停止网站后，可以再次清理。')
+const serverPorts = [
+  ...Array.from({ length: LAST_DEV_PORT - DEFAULT_DEV_PORT + 1 }, (_, i) => DEFAULT_DEV_PORT + i),
+  ...Array.from({ length: LAST_PREVIEW_PORT - DEFAULT_PREVIEW_PORT + 1 }, (_, i) => DEFAULT_PREVIEW_PORT + i)
+]
+for (const port of serverPorts) {
+  if (await probeBlogServer(port, 300)) {
+    console.error(`本项目本地网站仍在运行（http://127.0.0.1:${port}/）。先执行 node blog.mjs close 或在运行窗口按 Ctrl+C 停止后，再清理。`)
     process.exit(1)
   }
-} catch {}
+}
 
-for (const directory of generatedDirectories) {
-  if (!fs.existsSync(directory)) continue
-  fs.rmSync(directory, { recursive: true, force: true })
-  console.log(`已清理：${path.relative(SITE_ROOT, directory)}`)
+for (const target of generatedPaths) {
+  if (!fs.existsSync(target)) continue
+  fs.rmSync(target, { recursive: true, force: true })
+  console.log(`已清理：${path.relative(SITE_ROOT, target)}`)
 }
 
 console.log('文章、图片、分类文件和 TikZ 缓存均未修改。')

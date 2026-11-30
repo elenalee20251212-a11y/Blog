@@ -9,7 +9,35 @@ order: 3
 
 # 第三章 判别式与共轭差积 (Different) 
 
-本章中始终记 $A$ 为 Dedekind 环，$K$ 为其分式域。
+本章中始终记 $A$ 为 Dedekind 环，$K$ 为其分式域.
+
+> 传统的代数数域 $K/\mathbb{Q}$ 中, $\mathcal{O}_K$ 是自由 $\mathbb{Z}$-模, 假设它一组基是 $e_1,\cdots, e_n$ , 则判别式 $d=\det(\operatorname{Tr}_{K/\mathbb{Q}}(e_ie_j))$ , 素数 $p$ 分歧当且仅当 $p|d$ . 对一般情况, 先考虑有限维 $K$-线性空间 $V$ , 它的 $A$-子模如果有限生成且张成 $V$ 则称为一个格 ( lattice ) , 它在素理想处局部化后自由.
+> 
+> 第一章第五节中已经定义了对有限长度 $A$-模 $M$ 定义了 $\chi_A(M)$ , $M$ 合成列中出现的素理想乘积. 特别的, $A$ 是PID且 $u:A^n\to A^n$ 是满秩线性映射时, $\chi_A(A^n/u (A^n))=(\det(u))$ . 对任意两个格 $X_1,X_2\subset V$ , 可以通过共同子格定义"相对体积比"$$\chi(X_1,X_2)=\chi(X_1/X_3)\chi(X_2/X_3)^{-1},\quad X_3\subset X_1\cap X_2$$特别的, $\chi(X,uX)=(\det u)$ . 更直观的我们可以考虑最高次外幂, $\chi(X_1,X_2)$ 是 $\bigwedge ^nX_2$ 对 $\bigwedge^n X_1$ 的分式理想商, 通过局部化可以证明这两种定义等价.
+> 
+> 现在如果 $V$ 上有非退化的双线性形式 $T$ , 则可定义格 $X$ 的判别式为 $\bigwedge ^nX\otimes _A \bigwedge ^nX$ 按行列式映到 $K$ 得到的分式理想, 并且有 $\mathfrak d_{X,T}=\chi(X_T^*,X)$ . 实际上在局部化后自由情形下假设 $e_i$ 是一组基, 考虑转移矩阵 $e_i=\sum_jx_{ij}e_j^*$ , 则 $T(e_i,e_j)=x_{ji}$ , 而此时判别式也是 $\det\left(T(e_i,e_j)\right)$ 生成的主理想, 因此得到两种定义等价. 此外对两个不同的格 $\mathfrak d_{X',T}=\mathfrak d_{X,T}\chi(X,X')^2$ . 
+>
+> 在 $B$ 有限生成时, 将 $V=L$ , $X=B$ 且 $T(x,y)=\operatorname{Tr}_{L/K}(xy)$ 代入就得到判别式 $\mathfrak{d}_{B/A}$ . 定义差积 $\mathfrak{D}_{B/A}=(B^*)^{-1}=\chi_B(B^*/B)$ , 则由于 $\chi_A=N_{L/K}\circ\chi_B$ 有$$\mathfrak d_{B/A}=\chi_A(B^*/B)=N_{L/K}(\mathfrak D_{B/A})$$此外, 差积一定是 $B$ 中整理想, 从而判别式是 $A$ 中整理想.
+
+> 通过对偶道理和迹的传递性, 可以得到差积的传递性公式$$\mathfrak D_{C/A}=\mathfrak D_{C/B}\mathfrak D_{B/A}$$和 $\mathfrak d_{C/A}=\mathfrak d_{B/A}^{\,n}\,N_{L/K}(\mathfrak d_{C/B})$ .因为 $B$ 有限生成, 对偶和局部化交换 ( $(S^{-1}B)^*\subset S^{-1}B^*$ 依赖fg ), 因此差积和判别式与局部化交换$$S^{-1}\mathfrak D_{B/A}=\mathfrak D_{S^{-1}B/S^{-1}A},\qquad S^{-1}\mathfrak d_{B/A}=\mathfrak d_{S^{-1}B/S^{-1}A}$$此外, 对偶与完备化交换, 加上在第二章中已经得到了 $L\otimes_K\widehat K=\prod_{i\in I}\widehat L_i$ 且 $B\otimes_A\widehat A=\prod_{i\in I}\widehat B_i$ 就有$$\mathfrak{D}_{B/A} \widehat{B}_{\mathfrak{P}}=\mathfrak{D}_{\widehat{B}_{\mathfrak{P}}/\widehat{A}_{\mathfrak{p}}},\qquad {\mathfrak d} \widehat{A}_{\mathfrak{p}}=\prod_{\mathfrak P\mid\mathfrak p}\mathfrak d_{\widehat{B}_{\mathfrak P}/\widehat{A}_{\mathfrak{p}}}$$
+> 
+> 有这三条性质, 对一般的Dedekind环 $B/A$ , 通过局部化+完备化可以归约到完备DVR扩张情形, 而完备DVR扩张在剩余域可分时又可以典范的分解为非分歧+完全分歧扩张, 再使用传递性就可以分别在非分歧和完全分歧情形中处理判别式和差积. 
+> 
+> 现在对完备DVR扩张 $B/A$ , 对应剩余域 $l/k$ , $\mathfrak{p}B=\mathfrak{P}^e$ , 此时 $B\cong A^n$ 是自由模, 因此$$\mathfrak{D}_{B/A}=(1)\iff \mathfrak{d}_{B/A}=(1)\iff \det(\operatorname{Tr}(e_ie_j))\in A^{\times }$$即模 $\mathfrak{p}$ 之后 $\bar{d}\ne0$ , 而这又等价于 $\bar{B}$ 是平展 $k$-代数, 此时相当于说 $\bar{B}$ 是域且是 $k$ 的可分扩张, 即 $\mathfrak{P}$ 非分歧. 因此对一般的ddk环 $B/A$ 以及素理想 $\mathfrak{P}|\mathfrak{p}$ ,  $\mathfrak{P}$ 非分歧当且仅当 $\mathfrak{P}$ 不整除 $\mathfrak{D}_{B/A}$ , 取范数得到 $\mathfrak{p}$ 非分歧当且仅当 $\mathfrak{p}$ 不整除 $\mathfrak{d}_{B/A}$ . 
+> 
+> 同时我们有完备DVR上有限非分歧扩张 $L/K$ 与剩余域的有限可分扩张 $l/k$ 的范畴等价. 回忆第一章命题 15-16 保证了剩余域有限可分扩张 $l_1/k$ 可以提升到DVR的非分歧扩张 $B_1/A$ , 具有 $B_1=A[{X}]/f$ 且 $l_1=k[{X}]/\bar{f}$ 形式, 而且任何有限非分歧扩张都有这一形式. 由此立即得到本质满; 同时对任何有限扩张 $L_2/K$ 使用Hensel引理将 $\bar{f}$ 单根唯一提升到 $f$ 单根, 可以将 $\operatorname{Hom} _k(l_1,l_2)$ 唯一提升至 $\operatorname{Hom} _K(L_1,L_2)$ , 因此全忠实. 此外, 这一对应也保持Galois扩张和Galois群. 特别的, $l/k$ 的最大可分子扩张对应到 $L/K$ 的最大非分歧子扩张, 从而将 $L/K$ 分为非分歧和完全分歧部分.
+
+> 因为非分歧情况下差积平凡, 完全分歧时则有 $B=A[{x}]$ ( Ch1 命题17-18 ), 要计算判别式和差积只需要能计算 $C=A[{x}]$ 的对偶即可. 假设 $x$ 极小多项式 $f$ , 对 $T^i$ 关于 $f$ 的根 ( 考虑的都是 $L/K$ 可分情形 ) 使用拉格朗日插值得到$$T^i=\sum_{k=1}^nx_k^i\frac{f(T)}{f'(x_k)(T-x_k)}$$
+>
+> 假设 $\frac{f(T)}{T-x}=\sum c_jT^j$ , 则右边等于 $\sum_j \operatorname{Tr}(x^i\cdot \frac{c_j}{f'(x)})T^j$ , 从而 $\frac{c_i}{f'(x)}$ 是 $x^i$ 的对偶基. 而按 $c_i$ 定义递推就能得到 $c_i$ 都是关于 $x$ 的首一多项式, 此时为 $n-i-1$ , 从而对偶模就是 $C^*=\frac{1}{f'(x)}C$ , 因此如果 $C$ 还是整闭包, 则 $\mathfrak{D}_{B/A}=(f'(x))$ . 
+>
+> 而归约到完全分歧情况后, 第一章命题 17-18 说明此时 $B=A[{\pi}]$ , $\pi$ 是 $B$ 的uniformizer且是某个Eisenstein多项式的根, 此时 $\mathfrak{D}_{B/A}=(f'(\pi))$ , 而按Eisenstein多项式定义 $f'(\pi)=e\pi^{e-1}+b$ , 其中 $w(b)\geqslant e$ , 从而得到自然的下界 ( 取等当且仅当 $w(e)=0$ ) , 再进行类似的估计就得到$$e-1\leqslant w(f'(\pi))\leqslant e-1+w(e)$$
+>
+> 此外, $C=B$ 成立的一个条件是 $A,B$ 为DVR且剩余域扩张可分 ( 命题12 ), 特别的, $A$ 是完备DVR且剩余域完美时这总成立. 
+> 
+> 一般情况下 $C=A[{x}]\subset B$ , 导子 $\mathfrak{f}_{C/B}=\{ t\in B:tB\subset C \}=(C:B)$ 衡量 $C$ 到 $B$ 的差距 ( 和 $t\in C$ 时定义了相同的东西 ) , 并且有对偶 $\mathfrak{f}_{C/B}=(B^*:C^*)$ 以及 $(f'(x))=\mathfrak{f}_{C/B}\mathfrak{D}_{B/A}$ . 
+
+> 引入微分模还能得到另一个解释: 如果对每个素理想 $\mathfrak{P}$ 剩余域 $B/\mathfrak{P}$ 都是 $A/\mathfrak{p}$ 的可分扩张, 那么 $\Omega_{A}(B)\cong  B/\mathfrak{D}_{B/A}$ .
 
 ## §1. 格
 
@@ -21,7 +49,7 @@ order: 3
 
 **引理 1**：若 $X_1$、$X_2$ 是 $V$ 的格，则对于任意满足 $X_3\subset X_1\cap X_2$ 的格 $X_3$，分式理想 $\chi(X_1/X_3)\chi(X_2/X_3)^{-1}$ 只依赖于 $X_1$ 与 $X_2$。
 
-**证明**：事实上，令 $X_4=X_1\cap X_2$。$\chi$ 的乘性给出$$\chi(X_1/X_3)=\chi(X_1/X_4)\chi(X_4/X_3)$$同理$$\chi(X_2/X_3)=\chi(X_2/X_4)\chi(X_4/X_3)$$因此$$\chi(X_1/X_3)\chi(X_2/X_3)^{-1}=\chi(X_1/X_4)\chi(X_2/X_4)^{-1}$$
+**证明**：事实上，令 $X_4=X_1\cap X_2$ . $\chi$ 的乘性给出$$\chi(X_1/X_3)=\chi(X_1/X_4)\chi(X_4/X_3)$$同理$$\chi(X_2/X_3)=\chi(X_2/X_4)\chi(X_4/X_3)$$因此$$\chi(X_1/X_3)\chi(X_2/X_3)^{-1}=\chi(X_1/X_4)\chi(X_2/X_4)^{-1}$$
 
 $\square$
 
@@ -144,9 +172,11 @@ $$
 \end{aligned}
 $$
 
-比较这串等价关系的第一项和最后一项，得到 $\mathfrak D_{C/B}^{-1}=\mathfrak D_{B/A}\mathfrak D_{C/B}^{-1}$ , 这就是差积的传递公式。对等式两边取 $M/K$ 的范数，便得到判别式的公式。$\square$
+比较这串等价关系的第一项和最后一项，得到 $\mathfrak D_{C/A}^{-1}=\mathfrak D_{B/A}\mathfrak D_{C/B}^{-1}$ , 这就是差积的传递公式。对等式两边取 $M/K$ 的范数，便得到判别式的公式。$\square$
 
 > 这段证明应如此理解: 考虑到 $\mathfrak{D}_{C/A}^{-1}$ 是 image 包含于 $A$ 的最大 $C$-子模, 由于 $\operatorname{Tr}_{M/K}=\operatorname{Tr}_{L/K}\circ \operatorname{Tr}_{M/L}$ , 它是在 $\operatorname{Tr}_{M/L}$ 下 image ( 这个 image 是 $B$-模 ) 包含于 $B$-模 $\mathfrak{D}_{B/A}^{-1}$ 的最大 $C$-子模, 由命题 7 得到结论...
+
+> 事实上记相对对偶模 $\omega_{B/A} := \operatorname{Hom}_A(B, A)$ . 对任意环扩张 $A \to B \to C$ , 只要 $\omega_{B/A}$ 是可逆 $B$-模（或 $C$ 是有限投射 $B$-模, 第一个同构需要这个, 使用命题7的上面证明里命题7也依赖分式理想可逆）, 就有$$\operatorname{Hom}_B(C, B) \otimes_B \operatorname{Hom}_A(B, A) \xrightarrow{\;\sim\;} \operatorname{Hom}_B(C, \operatorname{Hom}_A(B, A)) \xrightarrow{\;\sim\;} \operatorname{Hom}_A(C, A)$$这个同构是映射的复合. 在具体的 $\operatorname{Tr}$ 给出的同构中, $x \in \mathfrak{D}_{C/B}^{-1}$ 对应 $\varphi_x(c) = \theta''(xc)$ , $y \in \mathfrak{D}_{B/A}^{-1}$ 对应 $\psi_y(b) = \theta'(yb)$ , 则复合给出$$(\psi_y \circ \varphi_x)(c) = \theta'\bigl(y \cdot \theta''(xc)\bigr) \stackrel{L\text{-线性}}{=} \theta'\bigl(\theta''(yxc)\bigr) \stackrel{\text{传递性}}{=} \theta(yxc)$$
 
 ### (ii) 局部化
 
@@ -166,7 +196,7 @@ $$
 
 首先在 $\widehat K$-代数 $L\otimes_K\widehat K=\widehat L$ 中工作，令 $\widehat B=B\otimes_A\widehat A$ , 它是 $\widehat L$ 的一个 $\widehat A$-格。在 $\widehat L$ 上有由标量扩张从 $L$ 上相应形式得到的非退化双线性形式 $\operatorname{Tr}(xy)$ . 容易证明（例如取一组基），$\widehat B$ 的对偶格 $(\widehat B)^*$ 是由 $B^*=\mathfrak D_{B/A}^{-1}$ 通过标量扩张得到的格。换言之$$(\widehat B)^*=(B^*)^{\wedge}=B^*\otimes_A\widehat A$$
 
-> 注: 可以考虑如此证明: 取 $B$ 的一组 $A$-基 $e_i$ , 那么这组基下 $B=A^n$ 且 $\widehat{B}=\widehat{A}^n$ . $x\in (\widehat B)^*$ 等价于 $\operatorname{Tr}(xe_j)\in \widehat{A}$ 对任意 $e_j$ , 假设 $x=\sum x_ie_i$ , $x_i\in \widehat{K}$ , 那么这相当于 $\sum_i x_i \operatorname{Tr}(e_ie_j)\in \widehat{A}$ . 令 $T=(\operatorname{Tr}(e_ie_j))\in \mathrm{GL}_n(A)$ , 这相当于 $Tx\in \widehat{A}^n$ 即 $x\in T^{-1}(\widehat{A}^n)$ . 因此$$(\widehat{B})^*=T^{-1}(\widehat{A}^n)=\widehat{A}\otimes_A T^{-1}(A^n)=\widehat{A}\otimes_A B^*$$
+> 注: 可以考虑如此证明: 取 $B$ 的一组 $A$-基 $e_i$ , 那么这组基下 $B=A^n$ 且 $\widehat{B}=\widehat{A}^n$ , 并且 $e_i$ 的对偶基在 $\widehat{B}$ 中仍是 $e_i$ 的对偶基.
 
 另一方面，根据第二章 §2，知道 $L\otimes_K\widehat K=\prod_{i\in I}\widehat L_i，$ 且 $B\otimes_A\widehat A=\prod_{i\in I}\widehat B_i$ , 如果 $\operatorname{Tr}_i$ 表示扩张 $\widehat L_i/\widehat K$ 中的迹，那么 $\widehat L$ 上的双线性形式 $\operatorname{Tr}(xy)$ 是各个 $\widehat L_i$ 上的形式 $\operatorname{Tr}_i(xy)$ 的直和。显然有公式 ( 乘积的 $\operatorname{Tr}$ 为直和, 见 Ch2. §3 推论2 ) $$\left(\prod_{i\in I}X_i\right)^*=\prod_{i\in I}(X_i)^*$$将其应用于 $X_i=\widehat B_i$，得到 $(\widehat B)^*=\prod_{i\in I}(\widehat B_i)^*$ . 换言之，$B$ 关于 $A$ 的余差积在每个 $\widehat L_i$ 中生成 $\widehat B_i$ 关于 $\widehat A$ 的余差积；取逆后，对差积得到同样的结论。$\square$
 
@@ -182,7 +212,7 @@ $$
 2. 证明 $\mathfrak f_{C/B}=(B^*:C^*)$ , 即 $\mathfrak f_{C/B}$ 是所有满足 $xC^*\subset B^*$ 的 $x\in L$ 所成的集合。
 3. 假设 $C^*$ 作为分式 $C$-理想是可逆的；令 $\mathfrak c$ 为其逆（于是 $\mathfrak cC^*=C$）。由第 2 问推出公式$$\mathfrak f_{C/B}=\mathfrak c\mathfrak D_{B/A}^{-1}$$
 
-> 证明: 第一问只需要 $B/C$ 是一般的交换环扩张. 此时 $\mathfrak{f}_{C/B}=\{ x\in B:x B\subset C \}$ . 关于第二问, 首先 $C$ 是 $L$ 的格: $C\subset B$ 有限生成; 已知 $KB=L$ , 取 $B$ 的 $A$-生成元组 $b_1,\cdots,b_n$ , 由于 $b_i\in \operatorname{Fr}B=\operatorname{Fr}C$ , 取 $b_i$ 分母乘积 $y\in C$ 有 $yB\subset C$ , 因此 $KC=L$ , $C$ 是格 ( 从而 $C^*$ 有定义 ). 现在 $C^{* *}=C$ , 而按定义 $xC^*\subset B^*$ 相当于 $\operatorname{Tr}(xC^*B)\subset A$ , 等价于 $xB\subset C$ . 由第二问, $\mathfrak{f}_{C/B}$ 是 $\operatorname{Tr}(EC^*B)\subset A$ 的极大子 $B$-模 $E$, 从而立即有 $\mathfrak f_{C/B}=\mathfrak c\mathfrak D_{B/A}^{-1}$ .
+> 证明: 第一问只需要 $B/C$ 是一般的交换环扩张. 此时 $\mathfrak{f}_{C/B}=\{ x\in B:x B\subset C \}$ . 关于第二问, 首先 $B,C$ 是 $L$ 的格, 因此 $C^{**}=C$ 且 $B^{**}=B$ ( 局部化之后按PID上有限秩自由模处理 , 或者直接作为有限生成proj模证明 ) , 同时 $\operatorname{Tr}((tu)v) = \operatorname{Tr}(u(tv))$ , 因此乘以 $t$ 的映射自伴随, 所以若 $t$ 给出 $B\to C$ 映射, 则 $t$ 也给出 $C^*\to B^*$ 映射 ; 反之, 若 $t:C^*\to B^*$ , 再取对偶得到 $t:B\to C$ . 由第二问, $\mathfrak{f}_{C/B}$ 是 $\operatorname{Tr}(EC^*B)\subset A$ 的极大子 $B$-模 $E$, 从而立即有 $\mathfrak f_{C/B}=\mathfrak c\mathfrak D_{B/A}^{-1}$ .
 
 > 注: 有些文献中是反过来的, 称为 $C$ 在 $B$ 中的导子..
 
@@ -192,13 +222,23 @@ $$
 
 **定理 1**：令 $\mathfrak P$ 为 $B$ 的一个素理想，令 $\mathfrak p=\mathfrak P\cap A$ , 则扩张 $L/K$ 在 $\mathfrak P$ 处非分歧（参见第一章 §4）的充要条件是：$\mathfrak P$ 不整除差积 $\mathfrak D_{B/A}$ .
 
-**证明**：由命题 9、10，可以归约到 $A$ 是剩余域为 $k$ 的完备DVR的情形；此时 $B$ 也是DVR。令 $\{x_i\}$ 为 $B$ 在 $A$ 上的一组基，并令 $d=\det\left(\operatorname{Tr}(x_ix_j)\right)$ . 由命题 3，$\mathfrak d_{B/A}$ 是由 $d$ 生成的主理想。因此，$\mathfrak P$ 整除 $\mathfrak D_{B/A}$ 的充要条件是 $\mathfrak p$ 不整除 $d$，也就是说 $d$ 在 $k$ 中的像 $\overline d$ 非零。
+**证明**：由命题 9、10，可以归约到 $A$ 是剩余域为 $k$ 的完备DVR的情形；此时 $B$ 也是DVR。令 $\{x_i\}$ 为 $B$ 在 $A$ 上的一组基，并令 $d=\det\left(\operatorname{Tr}(x_ix_j)\right)$ . 由命题 3，$\mathfrak d_{B/A}$ 是由 $d$ 生成的主理想。因此，$\mathfrak P$ 不整除 $\mathfrak D_{B/A}$ 的充要条件是 $\mathfrak p$ 不整除 $d$，也就是说 $d$ 在 $k$ 中的像 $\overline d$ 非零。
 
-说 $\mathfrak P$ 非分歧，等价于说 $B/\mathfrak pB$ 是一个域（即 $e_{\mathfrak P}=1$），并且这个域是 $k$ 的可分扩张。现在令 $\overline B=B/\mathfrak pB$ , $x_i$ 在 $\overline B$ 中的像构成 $\overline B$ 作为 $k$-向量空间的一组基 ( $B\cong A^n$ , 张量积上 $A/\mathfrak{p}$ ... )，而这组基的判别式为 $\overline d$。根据一个已知结果（Bourbaki《代数》IX 章 §2 命题 5），条件 $\overline d\ne0$ 等价于说 $\overline B$ 是平展的 $k$-代数；又因为它是局部环，这又等价于说它是一个域，并且是 $k$ 的可分扩张。$\square$
+说 $\mathfrak P$ 非分歧，等价于说 $B/\mathfrak pB$ 是一个域（即 $e_{\mathfrak P}=1$），并且这个域是 $k$ 的可分扩张。现在令 $\overline B=B/\mathfrak pB$ , $x_i$ 在 $\overline B$ 中的像构成 $\overline B$ 作为 $k$-向量空间的一组基 ( $B\cong A^n$ , 张量积上 $A/\mathfrak{p}$ ... )，而这组基的判别式为 $\overline d$ . 根据一个已知结果（Bourbaki《代数》IX 章 §2 命题 5 , 见下文）, 条件 $\overline d\ne0$ 等价于说 $\overline B$ 是平展的 $k$-代数 ; 又因为它是局部环 , 这又等价于说它是一个域 , 并且是 $k$ 的可分扩张 . $\square$
 
 上面引用的已知结果为: 
 
-> 引理: 令 $A$ 是域 $k$ 上的有限维交换 $k$-代数, 有 $k$-基 $r_1,\cdots,r_n$ , $A$ 既约当且仅当 $\operatorname{Tr}_{A/k}(xy)$ 非退化, 即 $\operatorname{disc}(r_1,\cdots,r_n)\ne 0$
+> 引理: 令 $A$ 是域 $k$ 上的有限维交换 $k$-代数, 有 $k$-基 $r_1,\cdots,r_n$ , 以下条件互相等价:
+> 1. $A$ 同构于有限个 $k$ 有限可分扩张的乘积
+> 2.  $\operatorname{Tr}_{A/k}(xy)$ 非退化, 即 $\operatorname{disc}(r_1,\cdots,r_n)\ne 0$
+>
+> 此时 $A$ 既约.
+
+> 证明: 按诣零根 $\mathrm{Nil}(A)$ 是否非零分类讨论. 若 $\mathrm{Nil}(A)\ne 0$ , $A$ 中有非平凡幂零元 $x$ , 从而任意 $xy$ 幂零从而 $\operatorname{Tr}(xy)=0$ ( 幂零算子 $T$ 的幂次对应的 $\ker T^n$ 滤链将 $T$ 严格上三角化... ) , 因此 $\operatorname{Tr}$ 退化, 2不成立. 并且此时 1 也显然不成立.
+>
+> 反过来, 如果 $\mathrm{Nil}(A)=0$ , $A$ 是artin环因此只有有限多个极大理想, 它们的交等于 $0$ , CRT给出同构 $A\cong \prod_i  l_i$ , $l_i$ 都是 $k$ 的有限扩张, $A$ 上的 $\operatorname{Tr}$ 是诸 $l_i$ 上 $\operatorname{Tr}$ 的直和, 而域有限扩张可分当且仅当迹非退化. $\square$
+
+> 注: 事实上这个条件被称为有限平展 $k$-代数. 它还等价于 $A$ 中元素都在 $k$ 上可分 ( 这个比较显然, 因为没有幂零元.. ) 或 $A$ geometrically reduced ( 张量积上任何 $k$ 代数扩张reduced ) , reduced换成半单也同样等价. 如果要求 $A$ 的维数小于 $K$ 的基数, 那么它还等价于 $A=k[x]/(f)$ 对某个可分多项式 $f$.
 
 **推论 1**：令 $\mathfrak p$ 为 $A$ 的一个素理想。则 $L/K$ 在 $\mathfrak p$ 处非分歧的充要条件是：$\mathfrak p$ 不整除判别式 $\mathfrak d_{B/A}$ .
 
@@ -236,7 +276,7 @@ $$
 1. 当 $K$ 与 $k$ 具有相同特征时，$K$ 同构于 $k((T))$（参见第二章 §4）。如果 $k'/k$ 是有限可分扩张，则相应的非分歧扩张为 $K'=k'((T))=k'\otimes_kK$ . 当 $k$ 是特征 $p>0$ 的完美域时，类似地有 $K'=W(k')\otimes_{W(k)}K$ , 其中 $W(k)$ 表示系数在 $k$ 中的 Witt 向量环。
 2. 本节的结果可以推广到任意完备局部诺特环；参见 Grothendieck 的研讨班 [29] §1。
 
-## §6. 不同与判别式的计算
+## §6. 差积与判别式的计算
 
 沿用 §§3、4 的记号与假设。
 
@@ -252,23 +292,14 @@ $$
 
 **证明**：令 $x_k$（$k=1,\ldots,n$）为 $x$ 在 $L$ 的某个适当扩张中的共轭元, 我们需要计算 $\sum_{k=1}^n\frac{x_k^i}{f'(x_k)}$ . 注意恒等式$$\frac1{f(T)}=\sum_{k=1}^n\frac1{f'(x_k)(T-x_k)}\tag{*}$$( 这是将有理函数 $1/f(T)$ 分解为"简单部分" $\frac{a_k}{T-x_k}$ 之和所得的 , 通过待定系数不难得到上式, 具体来说注意到 $f'(x_k)=\prod _{j\ne k}(x_k-x_j)$ , 所以这些系数就来自 $1$ 的拉格朗日插值... ). 若将 $1/f(T)$ 展开为关于 $1/T$ 的幂级数 ( 提出 $1/T^n$ 并按 $\frac{1}{1+x}$ 泰勒展开 ) ，则最低次数项为 $1/T^n$；将这个展开与 (*) 的右端 ( 也展开为 $1/T$ 幂级数 ) 比较，便得到所需公式。$\square$
 
-回到命题 11。只需证明矩阵 $r_{ij}=\operatorname{Tr}\left(\frac{x^{i+j}}{f'(x)}\right)$ 在 $A$ 上可逆。根据引理 2，当 $i+j\leq n-2$ 时 $r_{ij}=0$，当 $i+j=n-1$ 时 $r_{ij}=1$。当 $i+j\geq n$ 时，有$$r_{ij}=\operatorname{Tr}\left(\frac{x^n x^{i+j-n}}{f'(x)}\right)$$由于 $x^n$ 是 $x^i$（$0\leq i<n$）关于 $A$ 的一个线性组合，归纳可知 $r_{ij}\in A$。计算这个反三角矩阵的行列式，得到 $\det(r_{ij})=(-1)^{n(n-1)/2}$ . $\square$
+回到命题 11。只需证明矩阵 $r_{ij}=\operatorname{Tr}\left(\frac{x^{i+j}}{f'(x)}\right)$ 在 $A$ 上可逆 ( 这个矩阵相当于对对偶基取坐标.. ) 。根据引理 2，当 $i+j\leq n-2$ 时 $r_{ij}=0$，当 $i+j=n-1$ 时 $r_{ij}=1$。当 $i+j\geq n$ 时，有$$r_{ij}=\operatorname{Tr}\left(\frac{x^n x^{i+j-n}}{f'(x)}\right)$$由于 $x^n$ 是 $x^i$（$0\leq i<n$）关于 $A$ 的一个线性组合，归纳可知 $r_{ij}\in A$。计算这个反三角矩阵的行列式，得到 $\det(r_{ij})=(-1)^{n(n-1)/2}$ . $\square$
 
 仍保持命题 11 的假设。令 $\mathfrak r$ 为所有满足 $tB\subset C$ 的 $t\in C$ 所成的集合；它既是 $C$ 的理想，也是 $B$ 的理想，称为 $B$ 在 $C$ 中的导子。
 
 **推论 1**：在上述记号与假设下$$\mathfrak r=f'(x)\mathfrak D_{B/A}^{-1}$$
 
-**证明**：为简化书写，令 $b=f'(x)$ , 对于 $t\in L$，有如下等价关系：
-$$
-t\in\mathfrak r
-\Longleftrightarrow tB\subset C
-\Longleftrightarrow b^{-1}tB\subset C^*
-\Longleftrightarrow \operatorname{Tr}(b^{-1}tB)\subset A
-\Longleftrightarrow b^{-1}t\in\mathfrak D_{B/A}^{-1}
-\Longleftrightarrow t\in b\mathfrak D_{B/A}^{-1}，
-$$从而得到推论。$\square$
-
-> 实际上前已证明 $C^*=\frac{1}{f'(x)}C$ , 而 $tB\subset C$ 等价于 $tC^*\subset B^*$ , 等价于 $t/f'(x)\in B^*=\mathfrak D_{B/A}^{-1}$ .
+**证明**：实际上前已证明 $C^*=\frac{1}{f'(x)}C$ , 而 ( 因为 $t$ 自伴随 ) $tB\subset C$ 等价于 $tC^*\subset B^*$ 故$$\mathfrak{r}=(B^*:C^*)=(B^*:\frac{1}{f'(x)}C)=f'(x)B^*=f'(x)\mathfrak{D}_{B/A}^{-1}$$
+$\square$
 
 **推论 2**：差积 $\mathfrak D_{B/A}$ 整除主理想 $(f'(x))$。这两个理想相等的充要条件是 $B=C$（即 $B=A[x]$ ）。
 
@@ -323,7 +354,7 @@ $$
 
 3. 假设 $A$ 是离散赋值环，且 $B$ 是“完全分解”的，即在 $A$ 的素理想 $\mathfrak p$ 上方有 $n=[L:K]$ 个 $B$ 的素理想。证明存在 $x\in B$ 使 $B=A[x]$ 的充要条件是 $n\leq\operatorname{Card}(k)$ , 其中 $k$ 是 $A$ 的剩余域。
 
-> 此时所有 $\mathfrak{p}$ 上素理想 $\mathfrak{P}_i$ 的剩余域都是 $k$ . 由Nakayama只需要证明存在 $x$ 使得 $B/\mathfrak{p}B=k[\bar{x}]$ . 由于完全分解, 由CRT $B/\mathfrak{p}B\cong k^n$ ( 这里 $A/\mathfrak{p}$ 以对角嵌入 $k^n$ ) . 如果 $|k|\geqslant n$ , 现在取 $x$ 使得 $k^n$ 中 $\bar{x}$ 各分量互不相同, 则 $1,x,x^2,\cdots,x^{n-1}$ 线性无关 ( 范德蒙特道理.. ), 从而张成 $k^n$ ; 反过来如果这样的 $x$ 存在, 一组基是 $1,x,x^2,\cdots,x^n$ ...
+> 此时所有 $\mathfrak{p}$ 上素理想 $\mathfrak{P}_i$ 的剩余域都是 $k$ . 由Nakayama只需要证明存在 $x$ 使得 $B/\mathfrak{p}B=k[\bar{x}]$ . 由于完全分解, 由CRT $B/\mathfrak{p}B\cong k^n$ ( 这里 $A/\mathfrak{p}$ 以对角嵌入 $k^n$ ) . 如果 $|k|\geqslant n$ , 现在取 $x$ 使得 $k^n$ 中 $\bar{x}$ 各分量互不相同, 则 $1,x,x^2,\cdots,x^{n-1}$ 线性无关 ( 范德蒙特道理.. ), 从而张成 $k^n$ ; 反过来如果这样的 $x$ 存在, 一组基是 $1,x,x^2,\cdots,x^{n-1}$ ...
 
 ## §7. 差积的微分刻画
 
@@ -334,9 +365,13 @@ d(xy)&=x\,dy+y\,dx \\
 da&=0\quad \text{if}a\in A
 \end{aligned}$$事实上，$\Omega_A(B)$ 对上述性质具有泛性质（参见 [12]，第 13 讲，以及 [46]）。
 
+> 几何上 $\theta:B\otimes_A B\longrightarrow B$ 对应 $\operatorname{Spec} B\to \operatorname{Spec} B\times _A \operatorname{Spec} B$ 对角线嵌入, $\theta$ 就是 ( $B$ 作为函数环 ) 在对角线上的限制, 此时 $dx$ 相当于 $x$ 处的某个无穷小增量的感觉. 譬如说考虑 $\mathbb{A}^1\times \mathbb{A}^1=\mathbb{A}^2$ , $x\otimes 1-1\otimes x$ 被打到 $x-y$ , 且 $f\otimes 1-1\otimes f$ 被打到 $f(x)-f(y)$ , 将 $f(y)$ 关于 $x$ 泰勒展开, 商去 $I^2$ 后就只剩 $dx$ 对应的一次项.
+
+> 此外, $\Omega_A(B)$ 可以定义为 $dx$ 生成的自由模 ( $x$ 取遍 $B$ ) 商去$$d(x+y)=dx+dy,\qquad d(xy)=x\,dy+y\,dx,\qquad da=0$$
+
 **命题 14**：令 $A$ 为分式域为 $K$ 的 Dedekind 环；令 $L$ 为 $K$ 的有限可分扩张，令 $B$ 为 $A$ 在 $L$ 中的整闭包。假设对于 $B$ 的每个素理想 $\mathfrak q$，相应的剩余域扩张都是可分的。则 $B$-模 $\Omega_A(B)$ 可以由一个元素生成，并且它的湮灭子是差积 $\mathfrak D_{B/A}$ .
 
-**证明**：容易证明，若 $A'$ 是任意交换的 $A$-代数，且 $B'=B\otimes_A A'$ , 则 $\Omega_{A'}(B')=\Omega_A(B)\otimes_AA'$ . 因此，微分模与局部化、完备化相容，这使我们可以归约到 $A$ 是完备离散赋值环的情形。由命题 12，此时有 $B=A[X]/(f)$ , 其中 $f$ 是首一多项式。若 $x$ 表示 $X$ 在 $B$ 中的像，则可验证（参见 [12]，同上）$\Omega_A(B)$ 由 $dx$ 生成，而 $dx$ 的湮灭子是 $f'(x)$ . 但是根据命题 11 的推论 2，$\mathfrak D_{B/A}$ 是由 $f'(x)$ 生成的主理想。$\square$
+**证明**：容易证明，若 $A'$ 是任意交换的 $A$-代数，且 $B'=B\otimes_A A'$ , 则 $\Omega_{A'}(B')=\Omega_A(B)\otimes_AA'$ . 因此，微分模与局部化、完备化相容，这使我们可以归约到 $A$ 是完备离散赋值环的情形。由命题 12，此时有 $B=A[{X}]/(f)$ , 其中 $f$ 是首一多项式。若 $x$ 表示 $X$ 在 $B$ 中的像，则可验证（参见 [12]，同上）$\Omega_A(B)$ 由 $dx$ 生成，而 $dx$ 的湮灭子是 $f'(x)$ . 但是根据命题 11 的推论 2，$\mathfrak D_{B/A}$ 是由 $f'(x)$ 生成的主理想。$\square$
 
 注：如果能给出上一个命题的更直接证明，并且研究“$m$ 阶主部” $P_m(B/A)=\left(B\otimes_A B\right)/I^{m+1}$ 将会很有意思。
 

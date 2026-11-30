@@ -70,7 +70,7 @@ Fargues–Fontaine 曲线可以通过将 $p$-进 Hodge 理论中的周期环谱�
 现在用 $p$-进 Hodge 理论中的晶体和 de Rham 周期环 $B_{\mathrm{crys}}$ 和 $B_{\mathrm{dR}}$（均为很大的 $\mathbb{Q}_p$-代数）来近似刻画 Fargues-Fontaine 曲线。它们满足：
 1. $B_{\mathrm{dR}}$ 是一个剩余特征为 0 的完备离散赋值域（赋值记为 $\nu_{\mathrm{dR}}$）；
 2. $B_{\mathrm{crys}}$ 是 $B_{\mathrm{dR}}$ 的子环；
-3. $B_{\mathrm{crys}}$ 装备了被称为 Frobenius 的内同态 $\varphi$。
+3. $B_{\mathrm{crys}}$ 装备了被称为 Frobenius 的自 同态 $\varphi$。
 
 设 $B_e := B_{\mathrm{crys}}^{\varphi=1}$ 为 $B_{\mathrm{crys}}$ 的 Frobenius 不变量环，并记 $\nu_{\mathrm{dR}}$ 为 $\nu_{\mathrm{dR}}$ 在 $\mathrm{Frac}(B_e) \subseteq B_{\mathrm{dR}}$ 上的限制。
 

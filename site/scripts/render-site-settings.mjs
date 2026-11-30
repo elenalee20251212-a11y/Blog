@@ -5,7 +5,7 @@ import { CONTENT_ROOT, readSite } from './site-lib.mjs'
 const MOBILE_VIEWPORT = 390
 const DESKTOP_VIEWPORT = 1440
 
-export function fluidFontSize(mobile, desktop) {
+function fluidFontSize(mobile, desktop) {
   if (mobile === desktop) return `${mobile}px`
   const slope = ((desktop - mobile) / (DESKTOP_VIEWPORT - MOBILE_VIEWPORT)) * 100
   const intercept = mobile - (slope * MOBILE_VIEWPORT) / 100

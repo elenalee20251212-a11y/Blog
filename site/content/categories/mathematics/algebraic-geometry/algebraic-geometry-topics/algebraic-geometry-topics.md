@@ -2,7 +2,7 @@
 title: 其它
 layout: doc
 category: mathematics/algebraic-geometry/algebraic-geometry-topics
-order: 6
+order: 8
 ---
 
 # 其它

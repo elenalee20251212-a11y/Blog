@@ -913,10 +913,6 @@ body {
   .VPDoc:has(.category-index) .content-container {
     max-width: 810px !important;
   }
-
-  .structure-subject {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 767px) {
@@ -959,6 +955,6 @@ body {
 @media (max-width: 420px) {
   .structure-part-heading { grid-template-columns: minmax(0, 1fr); }
   .structure-part-heading > small { display: none; }
-  .category-chapter { grid-template-columns: 1.6rem minmax(0, 1fr) auto; }
+  .category-chapter { grid-template-columns: minmax(0, 1fr) auto; }
   .category-chapter-count { display: none; }
 }

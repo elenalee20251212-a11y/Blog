@@ -1,12 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import YAML from 'yaml'
+import { parseDeploymentConfig, SITE_ROOT } from './site-lib.mjs'
 
-const SITE_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const PROJECT_ROOT = path.dirname(SITE_ROOT)
-const SITE_CONFIG = path.join(SITE_ROOT, 'site.yml')
 
 function fail(message) {
   console.error(`上传未执行：${message}`)
@@ -39,28 +35,11 @@ function output(result) {
 }
 
 function readDeployment() {
-  const site = YAML.parse(fs.readFileSync(SITE_CONFIG, 'utf8')) ?? {}
-  const deploy = site.deploy ?? {}
-  const repository = String(deploy.repository ?? '').trim()
-  const branch = String(deploy.branch ?? 'main').trim()
-  const basePath = String(deploy.basePath ?? '/').trim()
-  const siteUrl = String(deploy.siteUrl ?? '').trim()
-
-  if (!/^https:\/\/github\.com\/[^/]+\/[^/]+(?:\.git)?$/i.test(repository)) {
-    fail('site.yml 中的 deploy.repository 不是完整的 GitHub 仓库地址。')
-  }
-  if (!/^[A-Za-z0-9._/-]+$/.test(branch)) fail('site.yml 中的 deploy.branch 不是有效的 Git 分支名称。')
-  if (!basePath.startsWith('/') || !basePath.endsWith('/')) {
-    fail('site.yml 中的 deploy.basePath 必须以 / 开头并以 / 结尾。')
-  }
-  if (!siteUrl) fail('site.yml 中缺少 deploy.siteUrl。')
   try {
-    new URL(siteUrl)
-  } catch {
-    fail('site.yml 中的 deploy.siteUrl 不是完整网址。')
+    return parseDeploymentConfig()
+  } catch (error) {
+    fail(error.message)
   }
-
-  return { repository, branch, basePath, siteUrl }
 }
 
 function parseArguments(values) {

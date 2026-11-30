@@ -3,6 +3,9 @@ import { markdownPreviewEnhancedCore } from '../content/.vitepress/markdown-mpe-
 import { markdownPreviewEnhancedMath } from '../content/.vitepress/markdown-mpe-math.mjs'
 import { readAllArticles } from './site-lib.mjs'
 
+let currentArticleId = ''
+const failures = []
+
 const renderer = await createMarkdownRenderer(process.cwd(), {
   math: false,
   breaks: true,
@@ -10,17 +13,18 @@ const renderer = await createMarkdownRenderer(process.cwd(), {
   linkify: false,
   config(md) {
     markdownPreviewEnhancedCore(md)
-    markdownPreviewEnhancedMath(md)
+    markdownPreviewEnhancedMath(md, {
+      onError(error) {
+        failures.push(`${currentArticleId}: ${String(error)}`)
+      }
+    })
   }
 })
 
-const failures = []
-const articles = readAllArticles()
+const articles = readAllArticles({ includeDrafts: true, refresh: true, persist: false })
 for (const article of articles) {
-  const html = renderer.render(article.content, { path: article.file })
-  const messages = [...html.matchAll(/<span class="mpe-math-error"[^>]*>([\s\S]*?)<\/span>/g)]
-    .map((match) => match[1].replace(/<[^>]+>/g, '').trim())
-  for (const message of messages) failures.push(`${article.id}: ${message}`)
+  currentArticleId = article.id
+  renderer.render(article.content, { path: article.file })
 }
 
 if (failures.length) {

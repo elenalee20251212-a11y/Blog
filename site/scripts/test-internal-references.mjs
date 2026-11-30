@@ -3,6 +3,7 @@ import path from 'node:path'
 import { createMarkdownRenderer } from 'vitepress'
 import {
   extractMpeBlockIds,
+  extractMpeHeadings,
   findInternalReferences,
   findMpeFragmentTargetLine,
   formatMpeWikilinkDisplay,
@@ -94,4 +95,45 @@ assert.match(renderer.render('paragraph ^block-id', { frontmatter: sourceArticle
 const renderedEmbed = renderer.render(`![[${targetFromSource}]]`, { frontmatter: sourceArticle.frontmatter })
 assert.match(renderedEmbed, /class="wikilink-embed-content"/)
 
-console.log('MPE wikilink compatibility checks passed: parser, resolver, fragments, renderer, embeds, rename')
+// Adversarial regression guards: blockquote tilde fence, standalone indented code,
+// 4-tick outer fence headings, code-block #/^ fragment targets, and embed path traversal.
+const codeShielded = [
+  '> ~~~markdown',
+  '> [[../skip-quote-tilde/skip-quote-tilde.md]]',
+  '> ~~~',
+  '',
+  'Normal paragraph.',
+  '',
+  '    [[../skip-indented/skip-indented.md]]',
+  '',
+  'Real [[../keep/keep.md]]'
+].join('\n')
+assert.deepEqual(findInternalReferences(codeShielded).map((ref) => ref.link.replace(/\\/g, '/')), ['../keep/keep.md'])
+
+const fourTickDoc = [
+  '````markdown',
+  '```',
+  '# Fake Inside 4-Tick',
+  '```',
+  '````',
+  '# Real Heading'
+].join('\n')
+assert.deepEqual(extractMpeHeadings(fourTickDoc, markdownPreviewEnhancedSlugify).map((h) => h.text), ['Real Heading'])
+
+const fragDoc = [
+  '## Setup',
+  '```bash',
+  '# Fake Heading',
+  'fake line ^target-id',
+  '```',
+  '',
+  '## Fake Heading',
+  'Real paragraph ^target-id'
+].join('\n')
+assert.equal(findMpeFragmentTargetLine(fragDoc, 'fake-heading', markdownPreviewEnhancedSlugify), 6)
+assert.equal(findMpeFragmentTargetLine(fragDoc, '^target-id', markdownPreviewEnhancedSlugify), 7)
+
+const traversalHtml = renderer.render('![[../../../package.json]]', { frontmatter: sourceArticle.frontmatter })
+assert.match(traversalHtml, /Cannot embed file outside content directory/)
+
+console.log('MPE wikilink compatibility checks passed: parser, resolver, fragments, renderer, embeds, rename, adversarial guards')

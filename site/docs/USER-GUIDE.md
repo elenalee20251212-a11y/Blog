@@ -1,198 +1,137 @@
 # 博客使用说明
 
-博客项目位于 `D:\Vibe Coding\Blog\Hexo\site`。本说明中的“命令行窗口”包括 PowerShell、Windows 命令提示符、Git Bash 和 VS Code 的集成终端。
+本说明适用于位于 `D:\Vibe Coding\Blog\Hexo\site` 的博客项目。下文约定如下：
+- **命令行窗口**：指 PowerShell、Windows 命令提示符、Git Bash 或 VS Code 集成终端。
+- **路径基准**：文中所有相对路径（如 `content/articles/`、`category-tree.yml`、`site.yml`、`.trash/`）均以 `site` 目录（`D:\Vibe Coding\Blog\Hexo\site`）为起点。
+- **命令记号**：尖括号 `<...>` 表示按实际名称替换的必填占位符，输入命令时省略尖括号本身；方括号 `[...]` 表示按需填写的可选部分，输入时同样省略方括号本身。
 
-除安装项目所需程序使用 `npm ci` 外，所有博客操作都以 `node blog.mjs` 开头。`node blog.mjs help` 会列出全部操作；`node blog.mjs help <操作名称>` 会说明其中一项操作。命令中的 `<文章文件名>` 等文字表示需要替换的内容，尖括号本身不输入。
+---
 
-## 打开项目并启动本地网站
+## 一、常用操作速查
 
-下列三行分别适用于 PowerShell、Windows 命令提示符和 Git Bash；其中任意一行都会把命令行窗口的当前位置切换到博客项目：
+全部博客命令均在 `site` 目录下执行：
+
+| 目的 | 完整命令 | 等价简写 | 执行结果 |
+|---|---|---|---|
+| 启动本地预览 | `node blog.mjs server` | `node blog.mjs s` | 同步分类与文章后启动本地预览网站，保存文件自动刷新网页 |
+| 停止本地服务 | `node blog.mjs close` | — | 仅关闭本项目启动的本地预览或静态预览服务 |
+| 发布线上博客 | `node blog.mjs deploy` | `node blog.mjs d` | 同步、构建并验证网站，随后提交并推送源码以触发线上发布 |
+| 新建文章 | `node blog.mjs new <文章文件名>` | `node blog.mjs n <文章文件名>` | 建立文章文件夹与同名主 Markdown 文件，默认归入待分类系列 |
+| 查找文章位置 | `node blog.mjs find <关键词>` | `node blog.mjs f <关键词>` | 按标题、文件名、标签、分类名或路径列出匹配文章及磁盘路径 |
+| 列出全部文章 | `node blog.mjs list` | `node blog.mjs ls` | 按三级分类列出全部文章的标题、文件名与磁盘路径 |
+| 查看命令帮助 | `node blog.mjs help [命令]` | `node blog.mjs h [命令]` | 显示总帮助，或指定命令的完整用法与执行效果 |
+
+---
+
+## 二、打开项目与启动本地预览
+
+打开命令行窗口，切换到 `site` 目录：
 
 ```text
-PowerShell：Set-Location -LiteralPath 'D:\Vibe Coding\Blog\Hexo\site'
-命令提示符：cd /d "D:\Vibe Coding\Blog\Hexo\site"
-Git Bash：cd '/d/Vibe Coding/Blog/Hexo/site'
+PowerShell:       Set-Location -LiteralPath 'D:\Vibe Coding\Blog\Hexo\site'
+Windows 命令提示符: cd /d "D:\Vibe Coding\Blog\Hexo\site"
+Git Bash:         cd '/d/Vibe Coding/Blog/Hexo/site'
 ```
 
-项目刚被下载或复制到这台电脑时，项目中通常没有 `node_modules` 文件夹。此时执行以下命令，会按照 `package-lock.json` 中记录的版本重新建立该文件夹，并把本地预览和网站生成使用的程序安装到其中：
+在项目刚下载、复制到当前电脑，或依赖锁定文件 `package-lock.json` 发生更新后，在 `site` 目录执行一次：
 
 ```text
 npm ci
 ```
 
-以后取得的项目更新如果包含 `package-lock.json` 的变化，同一命令会重新安装与新版本记录一致的程序。该命令不生成网站，也不创建、移动或修改文章。
+该命令按照 `package-lock.json` 记录的精确版本，将本地预览与构建网站所需的程序安装到 `node_modules` 目录中。
 
-以下命令会先采用每篇文章当前填写的分类，再启动本地网站：
-
-```text
-node blog.mjs server
-```
-
-通常使用的地址是 <http://127.0.0.1:5173/>。命令会在窗口中显示本次实际地址：如果这个博客已经在 5173 至 5193 的某个端口运行，命令会直接显示已有地址；如果 5173 被其他程序占用，命令会使用该范围内下一个空闲端口。浏览器打开实际地址后会显示与 GitHub Pages 使用相同内容和配置的博客。
-
-文章、同目录图片、分类介绍或网站设置保存后，已打开的页面会自动更新。运行网站的命令行窗口会持续显示处理结果；在该窗口中按 `Ctrl+C` 会停止本地网站。
-
-另一个命令行窗口中的以下命令也会停止这个项目正在运行的本地网站或静态网站预览；没有网站运行时，该命令只报告当前状态，不会停止其他程序：
+随后在 `site` 目录启动本地预览：
 
 ```text
-node blog.mjs close
+node blog.mjs s
 ```
 
-## 新建和编辑文章
+命令先同步分类树与文章元数据，再启动本地网站并在命令行窗口中输出实际访问地址（默认为 <http://127.0.0.1:5173/>；当端口被其他程序占用时，顺延至 5173–5193 内首个空闲端口）。在浏览器打开该地址，即可查看与线上 GitHub Pages 使用同一套内容、样式与渲染引擎生成的完整博客（包含首页、三级分类页、标签页、站内全文搜索、桌面端左右双目录与移动端抽屉目录）。编辑并保存文章、文章同目录附件、分类介绍、`category-tree.yml` 或 `site.yml` 后，已打开的本地网页会自动更新。
 
-以下命令会建立一篇待分类的占位文章：
+在运行服务的命令行窗口按 `Ctrl+C`，或在另一命令行窗口中执行 `node blog.mjs close`，即可停止本项目运行中的服务。
+
+---
+
+## 三、创建、组织与编辑文章
+
+### 1. 新建文章与草稿
 
 ```text
-node blog.mjs new <文章文件名>
+node blog.mjs n <文章文件名>
+node blog.mjs n <本地分组>/<文章文件名>
+node blog.mjs n draft <文章文件名>
+node blog.mjs n draft <本地分组>/<文章文件名>
 ```
 
-文章文件名不含 `.md`，可以由英文字母、数字和短横线组成；短横线只能分隔两段文字，不能位于开头或结尾，也不能连续出现。例如，文件名 `galois-theory` 会建立：
+- **命名规则**：`<文章文件名>` 仅使用英文字母、数字和连字符 `-`（连字符用于分隔词段），在全站范围内忽略大小写保持唯一。
+- **生成结构**：执行后在 `content/articles/`（或其下的 `<本地分组>` 目录）中建立独立文件夹及同名主文档：
+  ```text
+  content/articles/[<本地分组>/]<文章文件名>/
+  ├─ <文章文件名>.md
+  └─ <图片、PDF 或其他附件>
+  ```
+- **独立内容包**：文章使用的图片、PDF 与其他附件直接存放在该文章文件夹（或其子目录）中，正文使用相对路径（如 `![<图片说明>](<图片文件名>)`、`[<附件名称>](<附件文件名>)`）引用；本地 VS Code 预览扩展 **Markdown Preview Enhanced（简称 MPE）** 与网站读取同一份源文件与附件。
+- **固定公开网址**：文章的公开网址恒为 `/articles/<文章文件名>/`，由 `<文章文件名>` 唯一决定。
+- **默认分类归属**：新建文章默认以 `<文章文件名>` 为初始标题，归入 `site.yml` 中 `content.defaultCategory` 指定的待分类第三级系列。
+- **草稿状态与发布**：使用 `n draft` 创建的文章会在文件顶部写入 `draft: true`。带有 `draft: true` 的文章不会在网站中显示（不生成公开网页，也不进入分类树、标签页与全文搜索），可通过 `node blog.mjs drafts`、`node blog.mjs ls --drafts` 或 `node blog.mjs f <关键词>` 查看；执行 `node blog.mjs d` 时草稿的 `.md` 源文件仍会随整个仓库一起推送到 GitHub。删除 `draft: true` 这一行或执行 `node blog.mjs publish <文章文件名>` 后，文章即在网页中公开显示。
 
-```text
-content/articles/galois-theory/
-└─ galois-theory.md
-```
+### 2. 文章顶部属性区块（Frontmatter）
 
-新文件以文件名作为临时标题，标签为空，并归入“杂项 → 待整理 → 待分类”。这条命令只建立文件夹和 Markdown 文件；以后加入的图片、PDF 和其他附件也放在同一个文件夹中。修改文章分类只改变网页中的归属，不移动这个文件夹，因此正文与附件不需要随分类一起移动。
-
-Markdown 文件开头的下列设置属于博客系统：
+主 Markdown 文件最顶部由上下两行 `---` 包裹的 YAML 区块称为 **Frontmatter**，用于声明文章的页面信息与分类归属：
 
 ```yaml
 ---
 title: <文章标题>
-date: <年-月-日>
+date: <YYYY-MM-DD>
 tags: [<标签一>, <标签二>]
 articleId: <文章文件名>
 category: <一级分类文件名>/<二级分类文件名>/<三级分类文件名>
 order: <正整数>
-categoryNote: <分类页中显示的简短说明>
+categoryNote: <分类页列表中的简短说明>
+draft: true
 ---
 ```
 
-| 设置 | 作用 |
+| 字段 | 作用 |
 |---|---|
 | `title` | 网页显示的文章标题 |
-| `date` | 网页显示的文章日期 |
-| `tags` | 标签页用于汇总相关文章的关键词；可以为空 |
-| `articleId` | 必须与文章文件夹和 Markdown 文件同名，并构成文章网址的末尾部分 |
-| `category` | 文章所属的第三级分类；三个文件名共同构成没有歧义的完整分类路径 |
-| `order` | 文章在同一第三级分类中的顺序；数值越小越靠前，可以省略 |
-| `categoryNote` | 分类页中文章标题旁的简短说明，可以省略 |
+| `date` | 网页显示的文章日期，格式为 `YYYY-MM-DD`（首页最近更新与标签页按此排序） |
+| `tags` | 归入标签页的关键词列表（可选） |
+| `articleId` | 与文章文件夹及主 `.md` 文件名保持一致，决定文章公开网址末尾段 |
+| `category` | 文章归属的三级分类完整路径；修改并保存后自动更新网页归属，若所填路径尚不存在则自动补建对应分类 |
+| `order` | 同一第三级系列内的排序序号，数值越小排在越前面（可选） |
+| `categoryNote` | 展示在分类页文章标题旁的简短说明（可选） |
+| `draft` | 设为 `true` 时在网页端不显示（不生成公开页面，也不进入分类树、标签页与搜索；执行 `deploy` 时源文件仍随仓库推送）；省略或设为 `false` 时公开显示（可选） |
 
-修改 `category` 并保存后，正在运行的本地网站会自动采用新归属。若该路径尚不存在，系统会补建三级分类和相应的分类介绍文件。未启动本地网站时，`node blog.mjs sync` 会完成同一更新。
+### 3. 本地分组归档与快速查找
 
-删除 `content/articles/<文章文件名>` 文件夹就表示删除这篇文章；Markdown、图片和附件会随文件夹一起消失。正在运行的本地网站会自动移除文章页面、分类成员和搜索记录；网站没有运行时，下一次执行 `node blog.mjs sync`、`node blog.mjs server` 或 `node blog.mjs generate` 会得到相同结果。其他文章中原有的引用会继续保留并指向已不存在的网页；点击后由 GitHub Pages 显示 404 页面，不会阻止同步或生成网站。直接删除不能由博客命令恢复；需要项目回收区时，可以改用 `node blog.mjs remove <文章文件名>`。
-
-## 图片和附件
-
-图片、PDF 和其他附件与文章 Markdown 文件放在同一个文章文件夹中。Markdown 使用相对于该文件的地址，例如：
-
-```markdown
-![图片说明](image-1.png)
-[附件](notes.pdf)
-```
-
-这份写法可同时被 Markdown Preview Enhanced、本地网站和 GitHub Pages 读取。文章整体改名、移入项目回收区或恢复时，正文和同目录资源会一同处理。
-
-## 引用博客中的其他文件
-
-站内引用沿用 Markdown Preview Enhanced 的 `[[...]]` 写法。引用中的文件地址从当前 Markdown 文件所在的文件夹开始计算；`..` 表示上一级文件夹，可以连续使用多次。以下引用位于任意文章文件夹中，目标是另一个文章文件夹中的 Markdown 文件：
-
-```markdown
-[[../<目标文章文件名>/<目标文章文件名>.md|<网页显示的文字>]]
-```
-
-竖线左边是目标文件地址，右边是页面中显示的文字。省略竖线和右边文字时，Markdown Preview Enhanced 与网站都会根据目标、标题或段落生成显示文字。
-
-目标文件中的标题和段落可以继续写在文件地址后面：
-
-```markdown
-[[../<目标文章文件名>/<目标文章文件名>.md#<标题>|<网页显示的文字>]]
-[[../<目标文章文件名>/<目标文章文件名>.md^<段落标识>|<网页显示的文字>]]
-```
-
-“段落标识”是写在目标段落末尾的 `^名称`；名称可以由英文字母、数字、短横线和下划线组成。`![[...]]` 会把目标图片、文本文件、整篇 Markdown 或指定的标题、段落嵌入当前位置。
-
-以 `/` 开头的地址从 VS Code 当前打开的文件夹开始计算。只有在 VS Code 中打开 `D:\Vibe Coding\Blog\Hexo\site` 文件夹时，`/content/...` 才会同时指向博客项目中的同一文件；普通文章引用使用上面的相对地址，不依赖打开哪个文件夹。
-
-网站生成器使用 Crossnote 0.9.31 的同一套拆分、补全扩展名、相对地址、标题和段落定位规则，再把目标 Markdown 文件换成对应的网页地址。目标文件、标题或段落尚不存在时，引用仍会生成普通链接，不会阻止 `sync`、`server`、`generate` 或 `deploy`；目标网页不存在时，点击后由 GitHub Pages 显示 404 页面。`node blog.mjs rename <原文章文件名> <新文章文件名>` 会按解析后的实际目标更新站内引用，而不是按显示文字猜测目标。
-
-## 维护三级分类
-
-网站固定使用“一级分类 → 二级分类 → 三级分类 → 文章”。一级分类表示大方向，二级分类表示主题，三级分类表示一个文章系列；每一级都有自己的分类页面，文章只归入第三级分类。
-
-项目根目录的 `category-tree.yml` 保存完整分类结构和同级显示顺序。例如：
-
-```yaml
-changes: []
-tree:
-  - id: mathematics
-    title: 数学
-    children:
-      - id: algebra
-        title: 代数
-        children:
-          - id: galois-theory
-            title: Galois 理论
-```
-
-`id` 是分类文件名和网址使用的名称；命名规则与文章文件名相同。`title` 是网页显示的名称。`children` 中包含下一级分类，列表的先后次序就是网页中的同级次序。
-
-每个分类还对应一篇可编辑的介绍文件。上例中第三级分类的介绍文件是：
+当文章数量增多或需要按书目/专题整理磁盘文件夹时，可在 `content/articles/` 下创建任意层级的 `<本地分组>` 目录（支持中英文目录名，例如 `<一级分组>/<二级分组>`）。本地分组仅用于整理磁盘存放位置，文章公开网址始终保持 `/articles/<文章文件名>/`：
 
 ```text
-content/categories/mathematics/algebra/galois-theory/galois-theory.md
+node blog.mjs group <文章文件名> <本地分组>    # 将完整文章文件夹移入指定本地分组，并自动更新受影响的相对站内引用
+node blog.mjs group <文章文件名> .            # 将完整文章文件夹移回 content/articles/ 根目录，并同步更新相对站内引用
+node blog.mjs f <关键词>                      # 按中文标题、英文文件名、标签、分类名或路径检索文章并输出完整磁盘路径
+node blog.mjs ls [关键词] [--drafts]          # 按三级分类列出全部文章；附加关键词可过滤，附加 --drafts 仅列草稿
+node blog.mjs drafts                          # 列出全部处于草稿状态的文章及其磁盘路径
 ```
 
-其他层级也采用“分类文件夹内保存同名 Markdown 文件”的结构。系统更新分类结构时会更新这些文件的标题、路径和顺序，同时保留已经写入的介绍正文和同目录资源。
+### 4. 重命名、移入回收区与恢复
 
-文章和分类共同使用以下两个命令：
+- **重命名文章**：执行 `node blog.mjs rename <原文章文件名> <新文章文件名>`，在原本地分组目录内同步修改文章文件夹名、主 `.md` 文件名、`articleId`、公开网址，以及全站其他文档中指向该文章的站内引用。
+- **移入回收区**：执行 `node blog.mjs remove <文章文件名> [--yes]` 会先列出全站指向该文章的站内引用；在交互提示中确认（或附加 `--yes` 跳过交互确认）后，将完整文章文件夹移入 `site/.trash/` 并记录原先的本地分组路径。
+- **查看与恢复**：执行 `node blog.mjs trash` 查看回收区中的全部条目；执行 `node blog.mjs restore article` 按编号选择条目并将其恢复回原先的本地分组路径。
+- **直接删除文件夹**：在文件管理器中直接删除文章文件夹后，下一次本地预览、同步或构建会自动将其从分类成员、标签、页面路由与全文搜索中移除。
 
-| 命令 | 结果 |
-|---|---|
-| `node blog.mjs sync` | 同步分类树、文章文件夹的新增或删除，以及文章中的 `category` 变化 |
-| `node blog.mjs undo` | 撤销最近一次成功同步造成的分类结构或文章归属修改；不恢复手工删除的文章文件夹 |
+---
 
-`sync` 先判断 `category-tree.yml` 是否被修改。分类树有变化时，它先应用结构变化并更新受影响文章的 `category`；随后重新扫描全部文章文件夹，采用文章的新增、删除和归属变化，并补建文章引用但分类树中尚不存在的分类。两类修改无法得到唯一结果时，同步会说明冲突并停止，不会猜测采用哪一边。没有变化时不写文件，也不替换可撤销记录。
+## 四、数学公式、TikZ-CD 与站内引用
 
-同步成功后，命令会列出本次实际发生的变化，包括新增或删除的文章及其分类、文章归属变化、分类结构操作、新增或移除的分类路径、名称和顺序变化、默认分类变化，以及被自动改写的文章或分类介绍。最后一行给出完整内容检查结果。没有变化时只显示“没有发现文章或分类变化”。
+正文的 Markdown 扩展（脚注、上下标、定义列表、高亮等）、行内与独立数学公式、TikZ-CD 交换图以及站内引用均遵循本地 **Markdown Preview Enhanced（MPE，底层引擎为 Crossnote）** 的原生语法与解析机制。
 
-`node blog.mjs server` 和 `node blog.mjs generate` 都包含同一次同步，因此本地预览、正式生成和单独执行 `sync` 使用完全相同的内容状态。
+### 1. TikZ 与 TikZ-CD 交换图
 
-### 通过分类树修改结构
-
-新增分类、修改显示名称或调整同级顺序，只需要把 `tree` 写成修改完成后的结构。
-
-改动分类文件名、移动、合并或删除分类时，`changes` 说明原分类如何变成最终结构，`tree` 仍写成全部操作完成后的结构：
-
-```yaml
-changes:
-  - rename:
-      from: mathematics/algebra/old-name
-      to: mathematics/algebra/new-name
-  - move:
-      category: mathematics/algebra/new-name
-      under: mathematics/number-theory
-  - merge:
-      from: mathematics/number-theory/old-series
-      into: mathematics/number-theory/kept-series
-  - remove:
-      category: miscellaneous/archive/empty-series
-```
-
-`rename` 表示分类文件名改变；`move` 表示分类连同下级内容移到新的上级；`merge` 表示来源系列中的文章归入保留的系列；`remove` 表示删除空分类或空分支。每个位置都使用从一级到目标分类的完整路径，多个变化按照书写顺序处理。
-
-`node blog.mjs sync` 会先检查全部变化，再同时更新分类页面、相关文章中的 `category`、分类站内链接和默认分类。文章文件夹、正文、附件、标签和网址不变。检查或写入失败时，文件会恢复到操作前状态，并保留 `changes` 供修正后重试；成功时，`changes` 会恢复为 `[]`。
-
-### 通过文章修改归属
-
-文章中的 `category` 可以直接改为任意有效的三级路径。`node blog.mjs sync` 会采用所有文章当前填写的归属；新路径缺少的分类会被建立，已有分类不会被改名、移动、重排或自动删除。新建分类暂时用其 `id` 作为网页名称，名称随后可以在 `category-tree.yml` 中修改。
-
-## 公式和交换图
-
-行内公式、独立公式和 AMS 数学环境沿用 Markdown Preview Enhanced 的写法。超出正文宽度的独立公式只在公式区域内横向滚动；交换图保持比例，并在需要时缩小到正文宽度。
-
-TikZ 和 TikZ-CD 使用以下代码块：
+在正文中使用 `tikz` 代码围栏（支持反引号 ```` ```tikz ```` 与波浪线 `~~~tikz`，支持在围栏首行附加 `{embedFontCss=true}`、`{tikzLibraries="..."}` 等 MPE 原生选项）：
 
 ````markdown
 ```tikz {embedFontCss=true}
@@ -202,58 +141,83 @@ A \arrow[r] & B
 ```
 ````
 
-本地网站只重新编译新增或发生变化的交换图，其余交换图使用已有结果。
+构建与本地预览时，系统会将新增或变动的交换图编译为内联 SVG 并缓存于 `.cache/tikz/`；网页端按正文容器宽度自适应缩放，并使图内字号与独立数学公式保持协调。
 
-## 网站名称、头像和字号
+### 2. 站内 `[[引用]]` 与 `![[嵌入]]`
 
-项目根目录的 `site.yml` 保存下列全站设置：
+站内引用支持两种路径起点：
+- **相对路径**：以当前 Markdown 文件所在的文件夹为起点；`..` 表示向上进入一层父目录，跨越多层本地分组目录时连续使用（如 `../../`）。
+- **根目录路径**：以 `/` 开头，在 VS Code 直接打开 `site` 目录作为工作区时，`/` 表示 `site` 根目录（如 `[[/content/articles/<目标文章路径>.md|<显示文字>]]`）。
 
-```yaml
-title: <网站名称>
-description: <首页说明>
-brand:
-  image: /brand/<头像文件名>
-  imageAlt: <头像的文字说明>
-  imageFit: contain
-typography:
-  contentSize:
-    mobile: 15
-    desktop: 18
-  homeSize:
-    mobile: 16
-    desktop: 18
+常用写法：
+
+```markdown
+[[../<目标文章文件名>/<目标文章文件名>.md|<网页显示的文字>]]
+[[../<目标文章文件名>/<目标文章文件名>.md#<标题>|<网页显示的文字>]]
+[[../<目标文章文件名>/<目标文章文件名>.md^<段落标识>|<网页显示的文字>]]
+![[<同目录图片或相对路径文档>]]
 ```
 
-头像文件保存在 `content/public/brand`。`imageFit: contain` 会显示完整图像；`imageFit: cover` 会填满头像区域并裁切边缘。`contentSize` 设置文章正文，文章标题、章节标题、公式和阅读宽度会随之协调调整；左右目录和顶部导航保持界面字号，以免挤占正文空间。`homeSize` 设置主页分类与最近更新区域。每组的 `mobile` 和 `desktop` 分别是手机与电脑字号，可用范围都是 13 至 22；中间宽度的屏幕会在两者之间平滑调整。保存 `site.yml` 后，正在运行的本地网站会采用新设置。
+- **显示文字**：省略 `|<网页显示的文字>` 时，按目标路径、目标标题或段落标识自动生成链接文字。
+- **段落标识**：在目标文档对应段落的末尾空一格写上 `^<段落标识>`，即可被 `^<段落标识>` 形式精确引用。
+- **内容嵌入**：在开头加上 `!`（即 `![[...]]`）可将目标图片、文本文件、整篇 Markdown 或指定标题/段落直接嵌入当前位置。
+- **目标尚不存在时**：仍生成可点击链接；线上访问该缺失地址时，由 GitHub Pages 返回 404 页面。
 
-## 其他内容操作
+---
 
-| 命令 | 结果 |
+## 五、维护三级分类
+
+网站采用固定的三级分类结构：**一级大类 → 二级主题 → 三级系列 → 文章**。每一级分类节点均对应一个独立分类目录与同名介绍文件（`content/categories/<分类路径>/<节点名>.md`），正文用于撰写该级分类介绍，同目录及其子目录可存放该分类页面的图片与附件。
+
+`site` 目录下的 [category-tree.yml](../category-tree.yml) 是维护分类层级、显示名称与同级顺序的纯文本入口。其中 `id` 为目录与网址使用的英文文件名标识，`title` 为网页显示的纯文本名称：
+
+```yaml
+changes: []
+tree:
+  - id: <一级分类文件名>
+    title: <一级显示名称>
+    children:
+      - id: <二级分类文件名>
+        title: <二级显示名称>
+        children:
+          - id: <三级分类文件名>
+            title: <三级显示名称>
+```
+
+- **新增分类、修改显示名称或调整同级顺序**：直接编辑 `tree` 中的对应节点与数组先后顺序。
+- **改名、移动、合并或删除现有分类**：在 `changes` 列表中按执行顺序写明操作，同时将 `tree` 编辑为最终目标结构（下述 `<完整路径>` 对一级分类取 `<一级>`，对二级分类取 `<一级>/<二级>`，对三级分类取 `<一级>/<二级>/<三级>`）：
+  ```yaml
+  changes:
+    - rename: { from: <原完整路径>, to: <新完整路径> }
+    - move:   { category: <当前完整路径>, under: <新上级完整路径> }
+    - merge:  { from: <来源三级路径>, into: <目标三级路径> }
+    - remove: { category: <空分类或空分支完整路径> }
+  ```
+- **执行同步与撤销**：运行 `node blog.mjs u`（完整命令 `update`，兼容名 `sync`；执行 `s`、`g`、`d` 时也会自动完成同一次同步）。同步会先完成整体验证，通过后一次性更新分类目录、分类页元数据、受影响文章的 `category` 字段与相关链接，清空 `changes` 并逐项报告实际变更；若校验或写入中途出错，系统自动恢复至同步前原状。运行 `node blog.mjs undo` 可完整撤销最近一次成功同步造成的分类结构与文章归属改动；若同步后曾手工编辑过受影响文件，`undo` 会列出冲突文件并停止，以保护手工修改。
+
+---
+
+## 六、站点外观与发布配置（`site.yml`）
+
+`site` 目录下的 [site.yml](../site.yml) 集中管理以下全站配置，修改保存后本地预览自动生效：
+- **站点信息**：`title`（站点标题）与 `description`（首页简介）。
+- **品牌头像**：`brand.image`（指向 `content/public/brand/` 内的图片路径）、`brand.imageAlt`（图片说明文字）与 `brand.imageFit`（`contain` 完整显示或 `cover` 铺满裁切）。
+- **响应式字号**：`typography.contentSize`（文章正文）与 `typography.homeSize`（首页），各自设置 `mobile`（`390px` 手机视口）与 `desktop`（`1440px` 桌面视口）字号，取值范围 `13–22`（单位 `px`），中间屏幕宽度自动平滑过渡。
+- **内容默认值**：`content.defaultCategory`（新建文章默认归入的待分类三级路径）。
+- **线上发布目标**：`deploy` 区块记录目标 Git 仓库地址（`repository`）、推送分支（`branch`，当前为 `main`）、线上部署子路径（`basePath`，当前为 `/Blog/`）与完整网站网址（`siteUrl`）。
+
+---
+
+## 七、生成静态网站与线上发布
+
+| 命令 | 执行结果 |
 |---|---|
-| `node blog.mjs new draft <草稿文件名>` | 在 `content/drafts` 建立不会进入网站的草稿文件夹和同名 Markdown 文件 |
-| `node blog.mjs drafts` | 列出全部草稿 |
-| `node blog.mjs publish <草稿文件名>` | 选择一个第三级分类，把完整草稿文件夹发布为正式文章 |
-| `node blog.mjs rename <原文章文件名> <新文章文件名>` | 同步修改文章文件夹、Markdown 文件、`articleId`、网址和站内文章链接 |
-| `node blog.mjs remove <文章文件名>` | 确认后把完整文章文件夹移入项目回收区；若仍有站内引用，命令会列出这些引用，但不会阻止移除 |
-| `node blog.mjs discard <草稿文件名>` | 确认后，把完整草稿文件夹移入项目回收区 |
-| `node blog.mjs restore article` | 列出已移除的文章，并恢复选中的完整文件夹 |
-| `node blog.mjs restore draft` | 列出已移除的草稿，并恢复选中的完整文件夹 |
-| `node blog.mjs trash` | 列出项目回收区中的文章和草稿 |
+| `node blog.mjs g` / `generate` | 同步分类与文章，并在 `content/.vitepress/dist` 生成完整静态网站文件 |
+| `node blog.mjs preview` | 在本地启动已生成的静态网站预览（默认 <http://127.0.0.1:4173/>，端口占用时顺延至 4193） |
+| `node blog.mjs d` / `deploy` | 按 `site.yml` 配置的 `deploy.basePath` 子路径构建并验证网站，随后提交全部变更并推送至 `deploy.branch` 分支 |
+| `node blog.mjs d -m "<提交说明>"` | 使用指定的 Git 提交说明执行同一构建与推送流程 |
+| `node blog.mjs d --dry-run` | 执行正式子路径构建与目标仓库核对，并输出待提交文件列表，不执行实际提交与推送 |
+| `node blog.mjs check` | 只读检查脚本语法、公式渲染、MPE 兼容、内容索引、分类事务、CLI 流程与本地资源 |
+| `node blog.mjs clean` | 清理 VitePress 构建缓存与内容索引缓存，保留全部文章、附件与 `.cache/tikz/` 图表缓存 |
 
-项目回收区是项目根目录的 `.trash` 文件夹；它只供上述移除和恢复操作使用，不会进入 Git 仓库或网站。
-
-## 检查、生成和发布
-
-| 命令 | 结果 |
-|---|---|
-| `node blog.mjs check` | 只检查维护程序、文章设置、分类和本地资源，不修改项目文件 |
-| `node blog.mjs generate` | 采用当前文章分类，并在 `content/.vitepress/dist` 生成可部署的静态网站 |
-| `node blog.mjs deploy` | 自动同步文章与分类并生成网站；成功后记录全部项目文件变化并上传到 `site.yml` 指定的 GitHub 仓库 |
-| `node blog.mjs deploy -m <本次上传的说明>` | 执行相同上传流程，并使用填写的文字说明这次 Git 记录 |
-| `node blog.mjs deploy --dry-run` | 按正式网站路径完成生成并报告上传目标，但不暂存、提交或上传文件 |
-| `node blog.mjs preview` | 显示最近一次 `generate` 已经生成的静态网站；优先使用 <http://127.0.0.1:4173/>，端口被占用时会显示随后选用的空闲端口；该命令本身不重新生成 |
-| `node blog.mjs clean` | 删除可重新生成的网站输出和临时缓存，保留文章、图片、附件、分类介绍和 TikZ 缓存 |
-
-第一次发布前，在 GitHub 仓库的 `Settings → Pages` 页面中，把 `Source` 设为 `GitHub Actions`。这里的 GitHub Actions 是 GitHub 在收到源码后自动执行的项目发布程序。当前部署设置位于 `site.yml`：源码上传到 `https://github.com/elenalee20251212-a11y/Blog.git` 的 `main` 分支，网页发布到 <https://elenalee20251212-a11y.github.io/Blog/>。第一次上传时，Git for Windows 可能打开浏览器要求登录 GitHub；登录结果由 Git 自己保存，博客项目不保存密码或访问令牌。
-
-日常发布只需在 `site` 文件夹中执行 `node blog.mjs deploy`。命令先以 `/Blog/` 为网站路径完成整站生成；任何分类、文章、公式、TikZ 或构建错误都会在上传前停止。生成成功后，命令建立或核对名为 `origin` 的远程仓库地址，记录当前项目的新增、修改和删除，推送到 `main`，并报告文件变化数量、提交编号、发布进度地址和网页地址。GitHub 收到源码后会再次使用同一套生成配置构建网页，因此本地验证与 GitHub Pages 的内容和路径一致。
+在目标 GitHub 仓库初次启用线上发布时，前往仓库的 `Settings → Pages` 将 `Source` 设为 `GitHub Actions`（仓库内置的自动构建与发布工作流）。此后每次执行 `node blog.mjs d` 将变更推送至 `site.yml` 指定的分支后，GitHub Actions 会自动以相同配置构建并发布至 <https://elenalee20251212-a11y.github.io/Blog/>；Git 推送身份验证由本机 Git 凭据管理器保存。
