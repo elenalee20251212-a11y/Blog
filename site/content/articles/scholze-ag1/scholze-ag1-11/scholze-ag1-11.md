@@ -41,11 +41,31 @@ order: 11
 & \{ \text{Sheaves of } \mathcal{O}_X\text{-modules} \}
 \end{tikzcd}
 ```
-定理 11.5 的第 1 部分说明 $F_2$ 是全忠实的，从而由于上述右侧的包含是一个全子范畴的嵌入，可以推出 $F_1$ 也是全忠实的。定理 11.5 的第 2 部分说明 $F_1$ 是本质满的（essentially surjective），因此我们得到了范畴等价。证毕。 $\square$
+定理 11.5 的第 1 部分说明 $F_2$ 是全忠实的，从而由于上述右侧的包含是一个全子范畴的嵌入，可以推出 $F_1$ 也是全忠实的。
+
+定理 11.5 的第 2 部分说明 $F_1$ 是本质满的（essentially surjective）. 具体来说按定义存在 $X$ 的开覆盖 $U_i$ 使得 $\mathcal{M}|_{U_i} \cong \widetilde{M_i}$ , 取一组 $U_i$ 和 $\operatorname{Spec} A$ 的公共主开集覆盖 $U_i=\bigcup D_A(f_j)$ , 则 11.5.2 保证了 $\mathcal{M}\cong \widetilde{\mathcal{M}(X)}$ ，因此我们得到了范畴等价。证毕。 $\square$
+
+> 注: 关于上述本质满的证明也可以绕过公共主开集 , 这实际上是下一节的命题 12.6 的特例. 具体来说, 对仿射开子集 $\operatorname{Spec} B=U\subset X$ 和 $A$-模 $M$ , 令 $f$ 为 $U\hookrightarrow X$ 嵌入, 则 $f^{-1} \widetilde{M}=\widetilde{M}|_{U}$ 是 $\mathcal{O}_{U}$-模 ( 特别的此时 $f^*\widetilde{M}=f^{-1}\widetilde{M}$ ) . 从而 12.6 给出 $\widetilde{M}|_{U}=\widetilde{M\otimes _A B}$ .
+>
+> 实际上此时 12.6 证明过程中出现的同构有很明确的具体意义. 因为 $U$ 是子集, 下面出现的第一个自然同构具有很清晰的直观, 配合命题 11.9 就得到$$\begin{aligned}
+\operatorname{Hom}_{\mathcal{O}_U} (\widetilde{M}|_{U},\mathcal{N})&\cong \operatorname{Hom} _{\mathcal{O}_X}(\widetilde{M}, f_* \mathcal{N}) \\
+&\cong \operatorname{Hom} _{A}(M,\mathcal{N}(U))\\
+&\cong \operatorname{Hom} _B(M\otimes _AB,\mathcal{N}(U))\\
+&\cong \operatorname{Hom} _{\mathcal{O}_{U}}(\widetilde{M\otimes _A B},\mathcal{N})
+\end{aligned}$$
+>当然直接考虑 stalk 也能观察到 $\widetilde{M}|_{U}=\widetilde{M\otimes _A B}$ . 具体来说对 $x\in U$ , $$(\widetilde{M\otimes _A B})_x=M\otimes _A B_x=M\otimes _A A_{f(x)}=(\widetilde{M})_{f(x)}$$这些同构都是 $M\otimes _AB\to \mathcal{M}(U)$ 给出的模层态射 $\widetilde{M\otimes _A B}\to \widetilde{M}|_{U}$ 在每个 stalk 上诱导的映射.
 
 **定理 11.5 的证明**：首先处理第 1 部分。设 $M$ 是 $A$-模，$\mathcal{N}$ 是 $\mathcal{O}_X$-模层，将证明以下映射是自然的双射：$$\operatorname{Hom}_{\mathcal{O}_X}(\widetilde{M}, \mathcal{N}) \longrightarrow \operatorname{Hom}_A(M, \mathcal{N}(X)) \tag{11.8}$$代入 $\mathcal{N} = \widetilde{N}$ 即可得到定理第 1 部分的结论（利用 $\widetilde{N}(X) = N$）。从范畴论的角度，这蕴含了 $A$-模范畴与 $\mathcal{O}_X$-模层范畴之间的伴随关系，其左伴随为 $M \mapsto \widetilde{M}$，右伴随为 $\mathcal{M} \mapsto \mathcal{M}(X)$。
 
 这个双射是局部化性质的立即推论, 因为所有主开集上模层同态都是 $M\to \mathcal{N}(X)$ global section映射的局部化 ( 因此单射 ), 反过来任何 $M\to \mathcal{N}(X)$ 模同态局部化就给出了模层同态 ( 因此满射 ) , 因此证明了第一部分. 具体来说如下所述: 
+
+> 下面的证明依赖如下一般的同构:
+>  
+> **命题 11.9**：给定环同态 $g : A \to B$，一个 $A$-模 $M$ 和一个 $B$-模 $N$，有如下伴随同构：$$\operatorname{Hom}_A(M, N) \cong \operatorname{Hom}_B(M \otimes_A B, N)$$其中左侧的 $N$ 通过 $g$ 赋予了 $A$-模结构。
+>
+> *证明*: 自然的想法是直接数乘: 对 $\varphi: M \to N$ , 通过数乘可以诱导唯一的 $\tilde{\varphi}: M \otimes_A B \longrightarrow N$ , 满足 $m\otimes b\mapsto b\varphi(m)$ , 可以验证它也是 $B$-线性的. 这给出了所需同构, 它的逆也是易见的.
+
+> 注: 这个自然同构通过Yoneda引理等价于唯一分解的泛性质形式. 具体来说取 $N=M\otimes _AB$ , 自然同构把 $\operatorname{id}_{M\otimes _AB}$ 送到泛箭头 $\eta:M\to M\otimes _AB$ , 一般的映射 $\varphi:M\otimes _AB\to N$ 则被打到 $\varphi\circ \eta$ ...
 
 **单射性**：设 $\phi, \phi': \widetilde{M} \to \mathcal{N}$ 是两个 $\mathcal{O}_X$-模层映射，且满足global section的映射相同 $\psi = \phi(X) = \phi'(X) : M \to \mathcal{N}(X)$ . 对开子集 $U = D(f) \subseteq X$（其中 $f \in A$）有交换图：
 ```tikz {embedFontCss=true}
@@ -55,10 +75,6 @@ M \arrow[r, "\text{res}^X_U"] \arrow[d, "\psi"'] & M[f^{-1}] \arrow[d, shift lef
     \end{tikzcd}
 ```
 一般地，若 $M$ 是 $A$-模，$\mathcal{N}(U)$ 是 $A[f^{-1}]$-模，则映射 $M \to \mathcal{N}(U)$ 只能以唯一的一条路径通过 $M[f^{-1}] = M \otimes_A A[f^{-1}]$ 分解。因此对所有开子集 $U \subseteq X$ 有 $\phi(U) = \phi'(U)$，从而 $\phi = \phi'$。因此，映射 (11.8) 是单射。
-
-上述的分解是如下更一般的同构的特例: 
-
-**命题 11.9**：给定环同态 $g : A \to B$，一个 $A$-模 $M$ 和一个 $B$-模 $N$，有如下伴随同构：$$\operatorname{Hom}_A(M, N) \cong \operatorname{Hom}_B(M \otimes_A B, N)$$其中左侧的 $N$ 通过 $g$ 赋予了 $A$-模结构。
 
 现在继续证明**满射性**: 
 
@@ -108,11 +124,11 @@ $$\begin{aligned}M[g^{-1}] &= \operatorname{eq}\left( \bigoplus_i \mathcal{M}(\o
 
 假设 $X = \operatorname{Spec} A$ 且 $Z = \operatorname{Spec} B$，令 $p : A \twoheadrightarrow B$ 为满同态。设 $I \subseteq A$ 是该满射 $p$ 的核，则有 $|\operatorname{Spec} B| = V(I) \subseteq |\operatorname{Spec} A|$，而 $V(I)$ 在 $\operatorname{Spec} A$ 中是闭集。此外，对于所有的 $g \in A$，我们有：$$A[g^{-1}] = \mathcal{O}_X(D(g)) \longrightarrow (f_* \mathcal{O}_Z)(D(g)) = \mathcal{O}_{\operatorname{Spec} B}(D(p(g))) = B[p(g)]^{-1}$$由于局部化是正合的，上述映射 $A[g^{-1}] \to B[p(g)]^{-1}$ 是满射。
 
-**第 1 部分蕴含第 2 部分**：同样在局部进行验证。设 $X = \operatorname{Spec} A$，因为 $|Z| \subseteq |X|$ 是闭的，这说明 $Z$ 也是拟紧且拟分离的（因为 $X$ 是仿射的，因而是拟分离的）。因此命题 11.15 保证了 $f_* \mathcal{O}_Z$ 是拟凝聚层，所以有：$$f_* \mathcal{O}_Z \cong \widetilde{B}$$其中 $B = (f_* \mathcal{O}_Z)(X) = \mathcal{O}_Z(Z)$ 是一个 $A$-代数。已知我们有一个满射 $\mathcal{O}_X \to f_* \mathcal{O}_Z$。根据第六次作业的第 3 题，若 $X = \operatorname{Spec} A$，则 $\mathcal{O}_X$-拟凝聚模序列正合，当且仅当其全局截面作为 $A$-模正合. 因此得到满射 $A \to B$  , 从而 $\operatorname{Spec} B$ 可以看作 $\operatorname{Spec} A$ 的子集, 且 $A\to \mathcal{O}_Z(Z)$ factor through $B$ 因此 $f:Z\to X$ factor through $\operatorname{Spec} B$.
+**第 1 部分蕴含第 2 部分**：同样在局部进行验证。设 $X = \operatorname{Spec} A$，因为 $|Z| \subseteq |X|$ 是闭的，这说明 $Z$ 也是拟紧且拟分离的（因为 $X$ 是仿射的，因而是拟分离的）。因此命题 11.15 保证了 $f_* \mathcal{O}_Z$ 是拟凝聚层，所以有：$$f_* \mathcal{O}_Z \cong \widetilde{B}$$其中 $B = (f_* \mathcal{O}_Z)(X) = \mathcal{O}_Z(Z)$ 是一个 $A$-代数。已知我们有一个满射 $\mathcal{O}_X \to f_* \mathcal{O}_Z$。根据第六次作业的第 3 题，若 $X = \operatorname{Spec} A$，则 $\mathcal{O}_X$-拟凝聚模序列正合，当且仅当其全局截面作为 $A$-模正合. 因此得到满射 $A \to B$ . 从而 $\operatorname{Spec} B$ 可以看作 $\operatorname{Spec} A$ 的子集, 且 $A\to B= \mathcal{O}_Z(Z)$ 给出 $f:Z\to X$ 的分解 $Z\to \operatorname{Spec} B\to X$ . 
 
-此时 $A$-代数映射 $B \to \mathcal{O}_Z(Z)$ 诱导了一个在 $\operatorname{Spec} A$ 上的概形态射 $\phi : Z \to \operatorname{Spec} B$ , 想证明 $Z = \operatorname{Spec} B$ 只需证明 $\phi$ 是一个同构. 
+因此想证明 $Z = \operatorname{Spec} B$  , 只需证明 $A$-代数映射 $B \to \mathcal{O}_Z(Z)$ 诱导的, 在 $\operatorname{Spec} A$ 上的概形态射 $\phi : Z \to \operatorname{Spec} B$ 是同构. 
 
-由于 $Z$ 闭所以 $x\in Z$ 当且仅当 $(f_{*}\mathcal{O}_Z)_x\ne 0$ , 因为 $\widetilde{B}_x=(f_{*}\mathcal{O}_Z)_x$ 这等价于 $x\in \operatorname{Spec} B$ , 因此拓扑空间上 $|Z| = |\operatorname{Spec} B|$ . 而对于层则有：$$\mathcal{O}_Z(D(g) \cap Z) = (f_* \mathcal{O}_Z)(D(g)) =  B[g^{-1}] = \mathcal{O}_{\operatorname{Spec} B}(D(g) \cap Z)$$由此 $\mathcal{O}_Z = \mathcal{O}_{\operatorname{Spec} B}$ .  $\square$
+由于 $Z$ 闭所以 $x\in Z$ 当且仅当 $(f_{*}\mathcal{O}_Z)_x\ne 0$ , 因为 $B_x=\widetilde{B}_x=(f_{*}\mathcal{O}_Z)_x$ , 这等价于 $x\in \operatorname{Spec} B$ , 因此拓扑空间上 $|Z| = |\operatorname{Spec} B|$ . 而层的同构直接来自 $\widetilde{B}$ ：$$\mathcal{O}_Z(D(g) \cap Z) = (f_* \mathcal{O}_Z)(D(g)) =  B[g^{-1}] = \mathcal{O}_{\operatorname{Spec} B}(D(g) \cap Z)$$由此 $\mathcal{O}_Z = \mathcal{O}_{\operatorname{Spec} B}$ .  $\square$
 
 ---
 

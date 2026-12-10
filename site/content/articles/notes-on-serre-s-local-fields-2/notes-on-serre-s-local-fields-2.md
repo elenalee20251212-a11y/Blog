@@ -265,13 +265,23 @@ $$x = \sum_{n \gg -\infty}^{\infty} s_n \pi^n, \quad \text{其中 } s_n \in S$$
 5. 设 $f$ 是同构 $S \rightarrow \overline{S}$ 下对应于 $\overline{f}$ 的多项式。根据命题 7 (Hensel引理) ，存在 $x \in A$ 使得 $\overline{x} = \lambda$ 且 $f(x) = 0$。
 6. 从而将 $\overline{S}[\lambda]$ 提升到 $A$ 中。由 $S$ 的极大性，必须有 $\lambda \in \overline{S}$，从而证明了 $\overline{K} = \overline{S}$。
 
-**命题 7 (Hensel引理的特例)** 设 $A$ 是局部环，且在一组递降理想序列 $\mathfrak{a}_1 \supset \mathfrak{a}_2 \supset \cdots$（满足 $\mathfrak{a}_n \mathfrak{a}_m \subset \mathfrak{a}_{n+m}$）定义的拓扑下是豪斯多夫且完备的 ( 也就是 $A\cong \varprojlim A/\mathfrak{a}_i$ ) 。假设 $\mathfrak{a}_1$ 是 $A$ 的极大理想，记 $\overline{K} = A/\mathfrak{a}_1$。设 $f(X)$ 为 $A$ 系数的多项式，其在 $\overline{K}[X]$ 中的简化多项式 $\overline{f}$ 在 $\overline{K}$ 中有一个单根 $\lambda$。则 $f$ 在 $A$ 中有唯一的根 $x$ 使得 $\overline{x} = \lambda$。
+**命题 7 (Hensel引理的特例)** 设 $A$ 是局部环，且在一组递降理想序列 $\mathfrak{a}_1 \supset \mathfrak{a}_2 \supset \cdots$（满足 $\mathfrak{a}_n \mathfrak{a}_m \subset \mathfrak{a}_{n+m}$）定义的拓扑下是豪斯多夫且完备的 ( 也就是 $A\cong \varprojlim A/\mathfrak{a}_i$ ) 。假设 $\mathfrak{a}_1$ 是 $A$ 的极大理想，记 $\overline{K} = A/\mathfrak{a}_1$。设 $f(X)$ 为 $A$ 系数的多项式，其在 $\overline{K}[{X}]$ 中的简化多项式 $\overline{f}$ 在 $\overline{K}$ 中有一个单根 $\lambda$。则 $f$ 在 $A$ 中有唯一的根 $x$ 使得 $\overline{x} = \lambda$。
 
 *   **唯一性证明**：
     1. 若 $x$ 是这样一个根，则有 $f(X) = (X-x)g(X)$，其中 $\bar{g}(\lambda) \neq 0$。
     2. 若 $x'$ 也是这样一个根，代入 $x'$ 得到 $0 = (x'-x)g(x')$。
     3. 由于 $g(x')$ 模 $\mathfrak{a}_1$ 的简化为 $g(\lambda) \neq 0$，所以 $g(x')$ 在 $A$ 中可逆，故 $x = x'$。
 *   **存在性证明**：牛顿迭代...
+
+> 另一个Hensel引理: 
+
+> 我们想构造递归的一列 $g_n$ , $h_n$ 使得$$f\equiv g_n h_n\pmod{\pi^{n+1}}$$并且满足 $\deg (g_n-g_0)<m, \deg h_n\leqslant d-m$ . 假设已经得到 $g_{n-1}, h_{n-1}$ , 假设 $g_n=g_{n-1}+p_n\pi^n$ , $h_n=h_{n-1}+q_n\pi^n$ , 则我们需要$$f\equiv g_nh_n\equiv g_{n-1} h_{n-1} + \pi^n (g_0 q_n + h_0 p_n)\pmod{\pi^{n+1}}$$
+> 
+> 相当于我们要在 $\mathcal{O}[{x}]_{<m} \oplus \mathcal{O}[{x}]_{\le d-m}$ 中解方程$$h_0 p_n + g_0 q_n = f_n$$其中 $f_n=\pi^{-n}(f-g_nh_n)$ . 现在考虑线性映射$$\Phi: \mathcal{O}[x]_{<m} \oplus \mathcal{O}[x]_{\le d-m} \longrightarrow \mathcal{O}[x]_{\le d}, \qquad (p, q) \longmapsto h_0 p + g_0 q$$
+> 
+> 如果能证明 $\Phi$ 是双射就能证明这一方程总有唯一解, 而由于两边是相同秩的自由模, 这相当于 $\det(\Phi)\in \mathcal{O}^\times$ . 模掉极大理想之后得到线性空间的映射 $\bar{\Phi}: \kappa[{x}]_{<m} \oplus \kappa[{x}]_{\le d-m} \to \kappa[{x}]_{\le d}$ , 两边维数相同, 如果 $\bar{\Phi}$ 单射则 $\det(\bar{\Phi})\ne 0$ , 则 $\det(\Phi)\in \mathcal{O}^\times$ . 而验证 $\bar{\Phi}$ 单射很简单: 若 $\bar{h}\bar{p} + \bar{g}\bar{q} = 0$ , 因 $\bar{g}, \bar{h}$ 互素, 必有 $\bar{g} \mid \bar{p}$ ; 又 $\deg(\bar{p}) < m = \deg(\bar{g})$ , 故 $\bar{p} = 0$ , 进而 $\bar{q} = 0$ .
+
+> 注: 考虑多项式乘法$$\mu: \big(g_0 + \mathcal{O}[x]_{<m}\big) \times \mathcal{O}[x]_{\le d-m} \longrightarrow \mathcal{O}[x]_{\le d}, \qquad (g, h) \longmapsto gh$$两侧作为自由 $\mathcal{O}$-模的秩都等于 $d+1$ , 而在 $(g_0, h_0)$ 处的切映射 ( 也就是一次线性主部 ) $d\mu_{(g_0, h_0)}$ 正是上面的 $\Phi$ 
 
 #### 情况 (ii)：域 $K$ 和 $\overline{K}$ 的特征为 $p \neq 0$。
 
