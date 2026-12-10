@@ -5,7 +5,6 @@ tags:
   - 数学
   - 代数
   - 代数几何
-articleId: notes-on-hartshorne-s-algebraic-geometry
 category: mathematics/algebraic-geometry/hartshorne-algebraic-geometry
 order: 2
 ---

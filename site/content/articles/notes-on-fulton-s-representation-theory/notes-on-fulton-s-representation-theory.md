@@ -2,7 +2,6 @@
 title: Notes on Fulton's Representation Theory
 date: 2025-07-23T23:44:01.000Z
 tags: null
-articleId: notes-on-fulton-s-representation-theory
 category: mathematics/algebra/fulton-representation-theory
 order: 1
 ---

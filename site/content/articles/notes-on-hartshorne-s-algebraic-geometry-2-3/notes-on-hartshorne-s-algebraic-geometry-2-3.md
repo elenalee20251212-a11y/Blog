@@ -2,7 +2,6 @@
 title: Notes on Hartshorne's Algebraic Geometry 2-3
 date: 2025-11-24T23:47:01.000Z
 tags: null
-articleId: notes-on-hartshorne-s-algebraic-geometry-2-3
 category: mathematics/algebraic-geometry/hartshorne-algebraic-geometry
 order: 9
 ---

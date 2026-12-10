@@ -1,6 +1,5 @@
 ---
 title: Notes-on-Serre-s-Local-Fields
-articleId: notes-on-serre-s-local-fields
 category: mathematics/number-theory/serre-local-fields
 order: 1
 ---

@@ -5,7 +5,6 @@ tags:
   - 代数
   - 数论
   - 代数数论
-articleId: notes-on-shafarevich-s-number-theory
 category: mathematics/number-theory/neukirch-number-theory
 order: 1
 ---

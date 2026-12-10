@@ -2,7 +2,6 @@
 title: Notes on Weibel's Homological Algebra
 date: 2026-06-30T19:35:24.000Z
 tags: null
-articleId: notes-on-weibel-s-homological-algebra
 category: mathematics/algebra/weibel-homological-algebra
 order: 1
 ---

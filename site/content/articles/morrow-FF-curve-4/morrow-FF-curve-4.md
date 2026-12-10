@@ -1,7 +1,6 @@
 ---
 title: "morrow-FF-curve-4"
 date: 2026-08-10
-articleId: morrow-FF-curve-4
 category: miscellaneous/inbox/unclassified
 ---
 

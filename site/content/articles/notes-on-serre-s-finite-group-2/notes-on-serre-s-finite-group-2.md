@@ -5,7 +5,6 @@ tags:
   - 数学
   - 代数
   - 群
-articleId: notes-on-serre-s-finite-group-2
 category: mathematics/algebra/serre-finite-groups
 order: 2
 ---

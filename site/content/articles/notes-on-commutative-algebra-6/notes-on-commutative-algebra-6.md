@@ -6,7 +6,6 @@ tags:
   - 代数
   - 交换代数
   - Borcherds
-articleId: notes-on-commutative-algebra-6
 category: mathematics/algebraic-geometry/commutative-algebra
 order: 6
 ---

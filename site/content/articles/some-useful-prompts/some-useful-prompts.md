@@ -2,7 +2,6 @@
 title: Some Useful Prompts
 date: 2026-01-15T14:51:12.000Z
 tags: null
-articleId: some-useful-prompts
 category: miscellaneous/archive/collections
 order: 5
 ---

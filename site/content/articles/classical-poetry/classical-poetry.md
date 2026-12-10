@@ -1,6 +1,5 @@
 ---
 title: 古诗分类
-articleId: classical-poetry
 category: writing/personal-writing/creative-writing
 order: 2
 ---

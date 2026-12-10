@@ -2,7 +2,6 @@
 title: Notes on Galois Theory 3
 date: 2025-04-24T22:57:11.000Z
 tags: null
-articleId: notes-on-galois-theory-3
 category: mathematics/algebra/galois-theory
 order: 3
 ---

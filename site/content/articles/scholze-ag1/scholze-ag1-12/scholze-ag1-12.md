@@ -4,7 +4,6 @@ date: 2026-08-03
 tags:
   - 数学
   - 代数几何
-articleId: scholze-ag1-12
 category: mathematics/algebraic-geometry/scholze-ag1
 order: 12
 ---

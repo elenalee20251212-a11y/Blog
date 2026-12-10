@@ -2,7 +2,6 @@
 title: Notes on Serre's Finite Group 4
 date: 2026-05-28T12:11:11.000Z
 tags: null
-articleId: notes-on-serre-s-finite-group-4
 category: mathematics/algebra/serre-finite-groups
 order: 4
 ---

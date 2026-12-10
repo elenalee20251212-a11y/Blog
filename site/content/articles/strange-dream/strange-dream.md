@@ -2,7 +2,6 @@
 title: 异梦
 date: 2026-02-08T01:52:58.000Z
 tags: null
-articleId: strange-dream
 category: writing/personal-writing/essays
 order: 3
 ---

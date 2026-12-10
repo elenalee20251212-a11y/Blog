@@ -2,7 +2,6 @@
 title: Test
 date: '2024-12-04'
 tags: null
-articleId: test
 category: miscellaneous/archive/site-notes
 order: 3
 ---

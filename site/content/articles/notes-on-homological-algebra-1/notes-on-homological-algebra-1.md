@@ -1,7 +1,6 @@
 ---
 title: "notes-on-homological-algebra-1"
 date: 2026-10-25
-articleId: notes-on-homological-algebra-1
 category: miscellaneous/inbox/unclassified
 ---
 

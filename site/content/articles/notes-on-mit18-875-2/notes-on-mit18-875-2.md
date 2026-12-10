@@ -7,7 +7,6 @@ tags:
   - 数论
   - 代数数论
   - 读书笔记
-articleId: notes-on-mit18-875-2
 category: mathematics/algebraic-geometry/mit-18-875
 order: 2
 ---

@@ -5,7 +5,6 @@ tags:
   - 数学
   - 代数
   - 群
-articleId: solution-to-serre-s-finite-group
 category: mathematics/algebra/serre-finite-groups
 order: 1
 ---

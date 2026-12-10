@@ -1,7 +1,6 @@
 ---
 title: "FF-curve-report"
 date: 2026-08-17
-articleId: FF-curve-report
 category: miscellaneous/inbox/unclassified
 ---
 

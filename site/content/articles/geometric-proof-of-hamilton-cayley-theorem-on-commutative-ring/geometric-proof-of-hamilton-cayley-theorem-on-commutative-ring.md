@@ -2,7 +2,6 @@
 title: Geometric Proof of Hamilton-Cayley Theorem on Commutative Ring
 date: 2025-12-17T00:13:44.000Z
 tags: null
-articleId: geometric-proof-of-hamilton-cayley-theorem-on-commutative-ring
 category: mathematics/algebraic-geometry/algebraic-geometry-topics
 order: 1
 ---

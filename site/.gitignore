@@ -1,6 +1,5 @@
 node_modules/
+dist/
+.cache/
 .trash/
 .category-history/
-content/.vitepress/cache/
-content/.vitepress/dist/
-.cache/

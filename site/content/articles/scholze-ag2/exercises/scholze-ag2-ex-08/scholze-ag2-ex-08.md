@@ -4,7 +4,6 @@ date: 2026-08-18
 tags:
   - 数学
   - 代数几何
-articleId: scholze-ag2-ex-08
 category: mathematics/algebraic-geometry/scholze-ag2
 order: 31
 ---

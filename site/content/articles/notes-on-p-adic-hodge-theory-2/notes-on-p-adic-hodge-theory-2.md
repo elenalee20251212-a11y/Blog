@@ -2,7 +2,6 @@
 title: Notes on p-adic Hodge Theory 2
 date: 2026-07-17T19:13:13.000Z
 tags: null
-articleId: notes-on-p-adic-hodge-theory-2
 category: mathematics/number-theory/p-adic-hodge-theory
 order: 2
 ---

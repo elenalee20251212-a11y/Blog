@@ -1,6 +1,5 @@
 ---
 title: Notes-on-p-adic-Hodge-Theory-3
-articleId: notes-on-p-adic-hodge-theory-3
 category: mathematics/number-theory/p-adic-hodge-theory
 order: 3
 ---

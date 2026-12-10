@@ -2,7 +2,6 @@
 title: 致新世界 (设定)
 date: 2026-03-06T14:43:19.000Z
 tags: null
-articleId: new-world-setting
 category: writing/personal-writing/creative-writing
 order: 3
 ---

@@ -2,7 +2,6 @@
 title: Notes on Etingof's Representation Theory 3
 date: 2026-05-14T13:27:59.000Z
 tags: null
-articleId: notes-on-etingof-s-representation-theory-3
 category: mathematics/algebra/etingof-representation-theory
 order: 3
 ---

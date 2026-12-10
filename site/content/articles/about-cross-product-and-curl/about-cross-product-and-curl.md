@@ -2,7 +2,6 @@
 title: 关于叉乘与三维空间中的旋转
 date: '2025-06-28'
 tags: null
-articleId: about-cross-product-and-curl
 category: mathematics/analysis-topology/elementary-math
 order: 2
 ---

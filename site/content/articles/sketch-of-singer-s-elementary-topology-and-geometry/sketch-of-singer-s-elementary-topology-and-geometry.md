@@ -2,7 +2,6 @@
 title: Sketch of Singer's Elementary Topology and Geometry
 date: '2024-09-08'
 tags: null
-articleId: sketch-of-singer-s-elementary-topology-and-geometry
 category: mathematics/analysis-topology/elementary-math
 order: 1
 ---

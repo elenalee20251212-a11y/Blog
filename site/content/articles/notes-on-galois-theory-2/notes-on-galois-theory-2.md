@@ -4,7 +4,6 @@ date: 2025-04-24T22:57:07.000Z
 tags:
   - 代数
   - Galois
-articleId: notes-on-galois-theory-2
 category: mathematics/algebra/galois-theory
 order: 2
 ---

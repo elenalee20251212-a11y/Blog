@@ -6,7 +6,6 @@ tags:
   - 代数
   - 代数几何
   - 读书笔记
-articleId: notes-on-fulton-s-algebraic-curves
 category: mathematics/algebraic-geometry/fulton-algebraic-curves
 order: 1
 ---

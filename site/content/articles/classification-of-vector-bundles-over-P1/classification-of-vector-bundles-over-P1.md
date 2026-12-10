@@ -1,7 +1,6 @@
 ---
 title: "classification-of-vector-bundles-over-P1"
 date: 2026-08-04
-articleId: classification-of-vector-bundles-over-P1
 category: miscellaneous/inbox/unclassified
 ---
 

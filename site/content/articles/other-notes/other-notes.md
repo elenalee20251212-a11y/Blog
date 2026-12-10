@@ -2,7 +2,6 @@
 title: 杂记
 date: 2024-12-27T00:33:16.000Z
 tags: null
-articleId: other-notes
 category: mathematics/other-mathematics/mathematical-notes
 order: 1
 ---

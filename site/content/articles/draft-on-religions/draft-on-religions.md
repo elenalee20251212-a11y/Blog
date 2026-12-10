@@ -1,7 +1,6 @@
 ---
 title: "draft-on-religions"
 date: 2026-10-06
-articleId: draft-on-religions
 category: miscellaneous/inbox/unclassified
 ---
 

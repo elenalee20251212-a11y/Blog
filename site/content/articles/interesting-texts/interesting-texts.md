@@ -1,6 +1,5 @@
 ---
 title: 一些有趣的数学文献
-articleId: interesting-texts
 category: miscellaneous/archive/collections
 order: 1
 ---

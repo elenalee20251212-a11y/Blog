@@ -1,6 +1,5 @@
 ---
 title: Hello World
-articleId: hello-world
 category: miscellaneous/archive/site-notes
 order: 2
 ---

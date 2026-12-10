@@ -5,7 +5,6 @@ tags:
   - 数学
   - 代数
   - 群
-articleId: a-graph-representation-of-symmetric-group
 category: mathematics/algebra/algebra-topics
 order: 1
 ---

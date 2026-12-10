@@ -4,7 +4,6 @@ date: 2024-12-01T20:43:17.000Z
 tags:
   - 数学
   - 线性代数
-articleId: about-tensor-product
 category: mathematics/algebraic-geometry/commutative-algebra
 order: 4
 ---

@@ -5,7 +5,6 @@ tags:
   - 数学
   - 代数
   - 交换代数
-articleId: notes-on-commutative-algebra
 category: mathematics/algebraic-geometry/commutative-algebra
 order: 1
 ---

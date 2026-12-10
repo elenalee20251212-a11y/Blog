@@ -1,6 +1,5 @@
 ---
 title: 数学家主页若干
-articleId: mathematician-homepages
 category: miscellaneous/archive/collections
 order: 2
 ---

@@ -2,7 +2,6 @@
 title: 一点调子
 date: 2026-02-08T01:55:21.000Z
 tags: null
-articleId: a-little-tune
 category: writing/personal-writing/essays
 order: 1
 ---

@@ -3,20 +3,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "content:check": "node scripts/check-content.mjs",
-    "check": "node scripts/check-syntax.mjs && node scripts/test-math-compat.mjs && node scripts/check-math-rendering.mjs && node scripts/test-mpe-core.mjs && node scripts/test-internal-references.mjs && node scripts/test-content-store.mjs && node scripts/test-categories-sync.mjs && node scripts/test-cli-e2e.mjs && npm run content:check",
-    "clean": "node scripts/clean-generated.mjs",
-    "settings": "node scripts/render-site-settings.mjs",
-    "tikz": "node scripts/render-tikz.mjs",
-    "prepare:site": "node scripts/categories.mjs sync && npm run content:check && npm run settings && npm run tikz",
-    "dev": "npm run prepare:site && vitepress dev content",
-    "build": "npm run prepare:site && vitepress build content",
+    "test": "node tests/run-all.mjs",
+    "test:visual": "node tests/visual-check.mjs",
+    "check": "node blog.mjs check",
+    "dev": "node blog.mjs server",
+    "build": "node blog.mjs generate",
+    "preview": "node blog.mjs preview",
     "deploy": "node blog.mjs deploy",
-    "preview": "node scripts/preview-server.mjs"
+    "clean": "node blog.mjs clean"
   },
   "devDependencies": {
     "gray-matter": "4.0.3",
+    "jsdom": "^23.2.0",
     "katex": "^0.16.47",
+    "markdown-it": "^15.0.3",
     "markdown-it-abbr": "^1.0.4",
     "markdown-it-deflist": "^2.1.0",
     "markdown-it-footnote": "^3.0.3",
@@ -25,8 +25,9 @@
     "markdown-it-sup": "^1.0.0",
     "minisearch": "^7.2.0",
     "node-tikzjax": "1.0.5",
+    "shiki": "^2.5.0",
+    "svgo": "^3.3.4",
     "uslug": "^1.0.4",
-    "vitepress": "1.6.4",
     "yaml": "2.8.1"
   }
 }

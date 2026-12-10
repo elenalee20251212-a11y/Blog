@@ -1,6 +1,5 @@
 ---
 title: 一些有用的资源
-articleId: some-useful-resources
 category: miscellaneous/archive/collections
 order: 3
 ---

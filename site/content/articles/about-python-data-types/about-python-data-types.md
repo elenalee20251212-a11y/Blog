@@ -4,7 +4,6 @@ date: 2024-10-14T17:29:34.000Z
 tags:
   - 编程
   - Python
-articleId: about-python-data-types
 category: programming/languages/python
 order: 2
 ---

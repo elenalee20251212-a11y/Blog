@@ -4,7 +4,6 @@ date: 2025-01-04T15:18:56.000Z
 tags:
   - 编程
   - Python
-articleId: notes-on-python-5
 category: programming/languages/python
 order: 6
 ---

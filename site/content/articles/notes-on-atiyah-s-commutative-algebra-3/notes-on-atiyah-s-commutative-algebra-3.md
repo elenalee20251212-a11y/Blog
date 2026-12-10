@@ -4,7 +4,6 @@ date: 2024-12-27T11:24:05.000Z
 tags:
   - 代数
   - 交换代数
-articleId: notes-on-atiyah-s-commutative-algebra-3
 category: mathematics/algebraic-geometry/atiyah-macdonald
 order: 4
 ---

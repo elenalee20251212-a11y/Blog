@@ -5,7 +5,6 @@ tags:
   - 数学
   - 代数
   - 交换代数
-articleId: notes-on-atiyah-s-commutative-algebra-5
 category: mathematics/algebraic-geometry/atiyah-macdonald
 order: 6
 ---

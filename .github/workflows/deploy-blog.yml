@@ -30,20 +30,11 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: npm ci
         working-directory: site
-      - name: Load deploy settings from site.yml
-        working-directory: site
-        run: |
-          node --input-type=module -e "
-            import fs from 'node:fs'
-            import { parseDeploymentConfig } from './scripts/site-lib.mjs'
-            const deploy = parseDeploymentConfig()
-            fs.appendFileSync(process.env.GITHUB_ENV, 'BASE_PATH=' + deploy.basePath + '\nSITE_HOSTNAME=' + deploy.siteUrl + '\n')
-          "
-      - run: node blog.mjs generate
+      - run: node blog.mjs generate --production
         working-directory: site
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site/content/.vitepress/dist
+          path: site/dist
   deploy:
     environment:
       name: github-pages

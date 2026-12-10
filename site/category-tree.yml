@@ -1,5 +1,5 @@
 # 三级分类树。数组中的先后顺序就是网页中的分类顺序。
-# 修改结构后，执行 node blog.mjs sync。
+# 修改结构后，执行 node blog.mjs u。
 
 changes: []
 tree:

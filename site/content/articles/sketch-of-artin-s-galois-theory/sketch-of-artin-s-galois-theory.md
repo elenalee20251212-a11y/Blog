@@ -4,7 +4,6 @@ date: 2025-03-13T22:51:09.000Z
 tags:
   - 代数
   - Galois
-articleId: sketch-of-artin-s-galois-theory
 category: mathematics/algebra/galois-theory
 order: 1
 ---

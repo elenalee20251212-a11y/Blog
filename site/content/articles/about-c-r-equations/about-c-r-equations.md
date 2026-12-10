@@ -5,7 +5,6 @@ tags:
   - 数学
   - 分析
   - 复分析
-articleId: about-c-r-equations
 category: mathematics/analysis-topology/complex-analysis
 order: 2
 ---

@@ -2,7 +2,6 @@
 title: 关于音乐与梦
 date: 2026-02-01T17:38:53.000Z
 tags: null
-articleId: music-and-dream
 category: writing/personal-writing/essays
 order: 2
 ---
