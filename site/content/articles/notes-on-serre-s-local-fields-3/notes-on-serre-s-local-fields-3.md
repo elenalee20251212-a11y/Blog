@@ -22,7 +22,7 @@ order: 3
 > 
 > 有这三条性质, 对一般的Dedekind环 $B/A$ , 通过局部化+完备化可以归约到完备DVR扩张情形, 而完备DVR扩张在剩余域可分时又可以典范的分解为非分歧+完全分歧扩张, 再使用传递性就可以分别在非分歧和完全分歧情形中处理判别式和差积. 
 > 
-> 现在对完备DVR扩张 $B/A$ , 对应剩余域 $l/k$ , $\mathfrak{p}B=\mathfrak{P}^e$ , 此时 $B\cong A^n$ 是自由模, 因此$$\mathfrak{D}_{B/A}=(1)\iff \mathfrak{d}_{B/A}=(1)\iff \det(\operatorname{Tr}(e_ie_j))\in A^{\times }$$即模 $\mathfrak{p}$ 之后 $\bar{d}\ne0$ , 而这又等价于 $\bar{B}$ 是平展 $k$-代数, 此时相当于说 $\bar{B}$ 是域且是 $k$ 的可分扩张, 即 $\mathfrak{P}$ 非分歧. 因此对一般的ddk环 $B/A$ 以及素理想 $\mathfrak{P}|\mathfrak{p}$ ,  $\mathfrak{P}$ 非分歧当且仅当 $\mathfrak{P}$ 不整除 $\mathfrak{D}_{B/A}$ , 取范数得到 $\mathfrak{p}$ 非分歧当且仅当 $\mathfrak{p}$ 不整除 $\mathfrak{d}_{B/A}$ . 
+> 现在对完备DVR扩张 $B/A$ , 对应剩余域 $l/k$ , $\mathfrak{p}B=\mathfrak{P}^e$ , 此时 $\mathfrak{D}_{B/A}$ 是 $B$ 的整理想且 $B\cong A^n$ 是自由模, 因此$$\mathfrak{D}_{B/A}=(1)\iff \mathfrak{d}_{B/A}=(1)\iff \det(\operatorname{Tr}(e_ie_j))\in A^{\times }$$即模 $\mathfrak{p}$ 之后 $\bar{d}\ne0$ , 而这又等价于 $\bar{B}$ 是平展 $k$-代数, 此时相当于说 $\bar{B}$ 是域且是 $k$ 的可分扩张, 即 $\mathfrak{P}$ 非分歧. 因此对一般的ddk环 $B/A$ 以及素理想 $\mathfrak{P}|\mathfrak{p}$ ,  $\mathfrak{P}$ 非分歧当且仅当 $\mathfrak{P}$ 不整除 $\mathfrak{D}_{B/A}$ , 取范数得到 $\mathfrak{p}$ 非分歧当且仅当 $\mathfrak{p}$ 不整除 $\mathfrak{d}_{B/A}$ . 
 > 
 > 同时我们有完备DVR上有限非分歧扩张 $L/K$ 与剩余域的有限可分扩张 $l/k$ 的范畴等价. 回忆第一章命题 15-16 保证了剩余域有限可分扩张 $l_1/k$ 可以提升到DVR的非分歧扩张 $B_1/A$ , 具有 $B_1=A[{X}]/f$ 且 $l_1=k[{X}]/\bar{f}$ 形式, 而且任何有限非分歧扩张都有这一形式. 由此立即得到本质满; 同时对任何有限扩张 $L_2/K$ 使用Hensel引理将 $\bar{f}$ 单根唯一提升到 $f$ 单根, 可以将 $\operatorname{Hom} _k(l_1,l_2)$ 唯一提升至 $\operatorname{Hom} _K(L_1,L_2)$ , 因此全忠实. 此外, 这一对应也保持Galois扩张和Galois群. 特别的, $l/k$ 的最大可分子扩张对应到 $L/K$ 的最大非分歧子扩张, 从而将 $L/K$ 分为非分歧和完全分歧部分.
 

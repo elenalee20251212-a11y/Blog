@@ -54,10 +54,19 @@ tree:
       - id: analysis-topology
         title: 其它数学
         children:
+          - id: stein-measure-theory
+            title: Stein 测度论
           - id: complex-analysis
             title: 复分析
+          - id: pde-note
+            title: pde note
           - id: elementary-math
             title: 初等数学
+      - id: combinatorics
+        title: 组合数学
+        children:
+          - id: combinatorics-course-notes
+            title: 组合数学课程笔记
       - id: other-mathematics
         title: 其他数学笔记
         children:

@@ -952,7 +952,7 @@ img.home-emblem.home-emblem-image {
   clip-path: inset(0 -100vmax);
 }
 
-.home-structure { padding-top: 4.5rem; }
+.home-structure { padding-top: 4.5rem; padding-bottom: 2.5rem; }
 
 .home-section-heading {
   display: flex;
@@ -975,6 +975,7 @@ img.home-emblem.home-emblem-image {
 
 .home-section-heading p { display: none; }
 .structure-part { margin-bottom: 3rem; }
+.structure-part:last-child { margin-bottom: 0; }
 
 .structure-part-heading {
   display: grid;
@@ -1070,6 +1071,7 @@ img.home-emblem.home-emblem-image {
   display: grid;
   grid-template-columns: 6rem minmax(0, 1fr) 11rem;
   gap: 0.9rem;
+  align-items: baseline;
   padding: 0.62rem 0;
   border-bottom: 1px solid #e0ded9;
 }
@@ -1081,9 +1083,9 @@ img.home-emblem.home-emblem-image {
 }
 
 .home-recent a {
-  color: #303332;
+  color: #202321;
   font-size: 0.96em;
-  font-weight: 600;
+  font-weight: 400;
   text-decoration: none;
 }
 

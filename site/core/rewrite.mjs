@@ -5,7 +5,7 @@ import { foldPath, isBackslashEscaped, posixPath, transformOutsideCode } from '.
 export { transformOutsideCode }
 
 const FRONTMATTER_RE = /^(\uFEFF?)---\r?\n([\s\S]*?)\r?\n(---(?:\r?\n|$))/
-const MARKDOWN_LINK_RE = /(!?\[[^\]]*\]\()(?:\<([^>\r\n]+)\>|([^\s)]+))((?:\s+["'][^"']*["'])?\))/g
+const MARKDOWN_LINK_RE = /(!?\[[^\]]*\]\()(?:\<([^>\r\n]+)\>|((?:[^\s()\\]|\\.|(?:\([^\s()]*\)))+))((?:\s+["'][^"']*["'])?\))/g
 
 export function writeFileAtomic(filePath, content, encoding = 'utf8') {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })

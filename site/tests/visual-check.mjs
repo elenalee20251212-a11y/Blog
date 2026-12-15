@@ -504,6 +504,15 @@ async function main() {
         assert.equal(m.content.w, 1152, `首页 Structure 宽度应为 1152px，实际 ${m.content.w}px`)
         assert.ok(m.scrollWidth <= m.innerWidth + 1)
         await captureShot(cdp, opts.outDir, '02_home_structure_1440')
+        const recentFw = await evalJs(cdp, `(() => {
+          const sec = document.querySelector('.home-recent');
+          if (!sec) return null;
+          sec.scrollIntoView({ block: 'start' });
+          const link = sec.querySelector('a');
+          return link ? getComputedStyle(link).fontWeight : null;
+        })()`)
+        assert.equal(recentFw, '400', `Recent changes 链接字重应为 400，实际 ${recentFw}`)
+        await captureShot(cdp, opts.outDir, '02b_home_recent_1440')
       }
     },
     {
@@ -646,6 +655,28 @@ async function main() {
         assert.ok(m.mobileBar && m.mobileBar.h === 44, '手机端应显示 44px 副导航栏')
         assert.ok(m.scrollWidth <= m.innerWidth + 1, `手机端不得横向溢出：${m.scrollWidth} > ${m.innerWidth}`)
         await captureShot(cdp, opts.outDir, '10_mobile_article_390')
+      }
+    },
+    {
+      name: '11_restored_stein_and_combinatorics_1440',
+      async run() {
+        await navigateAndWaitReady(cdp, `${baseUrl}/articles/stein-measure-theory-01-1-2/`, { width: 1440, height: 800 })
+        const steinImgs = await evalJs(cdp, `(() => {
+          const imgs = [...document.querySelectorAll('.vp-doc img')];
+          return { total: imgs.length, loaded: imgs.filter((i) => i.complete && i.naturalWidth > 20).length };
+        })()`)
+        assert.ok(steinImgs.total >= 2 && steinImgs.loaded === steinImgs.total, `Stein 文章图片应全部正常加载：${JSON.stringify(steinImgs)}`)
+        await navigateAndWaitReady(cdp, `${baseUrl}/articles/combinatorics-course-notes-12/`, { width: 1440, height: 800 })
+        const tikzInfo = await evalJs(cdp, `(() => {
+          const svgs = [...document.querySelectorAll('.tikz-svg')];
+          if (svgs[0]) svgs[0].scrollIntoView({ block: 'center' });
+          return {
+            count: svgs.length,
+            rendered: svgs.filter((el) => el.getBoundingClientRect().width > 40 && el.getBoundingClientRect().height > 20).length
+          };
+        })()`)
+        assert.ok(tikzInfo.count >= 2 && tikzInfo.rendered === tikzInfo.count, `组合数学第 12 讲两幅中文 TikZ 图均应正常渲染：${JSON.stringify(tikzInfo)}`)
+        await captureShot(cdp, opts.outDir, '11_combinatorics_12_tikz_1440')
       }
     }
   ]

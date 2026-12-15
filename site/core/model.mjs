@@ -7,7 +7,8 @@ export const SITE_ROOT = path.resolve(import.meta.dirname, '..')
 
 const WINDOWS_RESERVED_NAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
 const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*\[\]\x00-\x1F]/
-const MARKDOWN_LOCAL_LINK_RE = /(!?\[[^\]]*\]\()(?:\<([^>\r\n]+)\>|([^\s)]+))((?:\s+["'][^"']*["'])?\))/g
+// 允许链接目标路径内出现成对括号（如 例10.9-K(4,2)的完美匹配图.png）
+const MARKDOWN_LOCAL_LINK_RE = /(!?\[[^\]]*\]\()(?:\<([^>\r\n]+)\>|((?:[^\s()\\]|\\.|(?:\([^\s()]*\)))+))((?:\s+["'][^"']*["'])?\))/g
 
 export function createSitePaths(siteRoot = SITE_ROOT) {
   const resolved = path.resolve(siteRoot)
@@ -163,10 +164,38 @@ export function transformOutsideCode(markdown, transform) {
   return output
 }
 
+function stripMathSpans(chunk) {
+  let out = ''
+  let cursor = 0
+  while (cursor < chunk.length) {
+    if (chunk[cursor] === '$' && !isBackslashEscaped(chunk, cursor)) {
+      const len = chunk[cursor + 1] === '$' ? 2 : 1
+      let end = cursor + len
+      let closed = -1
+      while (end < chunk.length) {
+        if (len === 1 && chunk[end] === '\n') break
+        if (chunk.startsWith('$'.repeat(len), end) && !isBackslashEscaped(chunk, end)) {
+          closed = end + len
+          break
+        }
+        end += 1
+      }
+      if (closed > 0) {
+        cursor = closed
+        continue
+      }
+    }
+    out += chunk[cursor]
+    cursor += 1
+  }
+  return out
+}
+
 function findBrokenLocalLinks(markdown, sourceFile) {
   const broken = []
   transformOutsideCode(markdown, (chunk) => {
-    for (const match of chunk.matchAll(MARKDOWN_LOCAL_LINK_RE)) {
+    const plain = stripMathSpans(chunk)
+    for (const match of plain.matchAll(MARKDOWN_LOCAL_LINK_RE)) {
       const rawTarget = (match[2] ?? match[3] ?? '').split(/[?#]/)[0].trim()
       if (!rawTarget || /^(?:[a-z]+:|#|\/)/i.test(rawTarget)) continue
       let decoded = rawTarget

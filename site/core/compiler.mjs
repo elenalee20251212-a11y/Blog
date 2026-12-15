@@ -1,5 +1,7 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import MarkdownIt from 'markdown-it'
 import MarkdownItAbbr from 'markdown-it-abbr'
 import MarkdownItDeflist from 'markdown-it-deflist'
@@ -328,7 +330,73 @@ function sanitizeRawTikzSvg(rawHtml) {
   }).data
 }
 
-export async function renderTikzSvg(source, info) {
+function prefixSvgIds(svg, prefix) {
+  const ids = new Set()
+  for (const m of svg.matchAll(/\bid="([^"]+)"/g)) ids.add(m[1])
+  if (!ids.size) return svg
+  let out = svg
+  for (const id of ids) {
+    const next = `${prefix}${id}`
+    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    out = out
+      .replace(new RegExp(`\\bid="${escaped}"`, 'g'), `id="${next}"`)
+      .replace(new RegExp(`\\b(?:xlink:)?href="#${escaped}"`, 'g'), (match) => match.replace(`#${id}`, `#${next}`))
+      .replace(new RegExp(`url\\(#${escaped}\\)`, 'g'), `url(#${next})`)
+  }
+  return out
+}
+
+function renderUnicodeTikzWithXelatex(input, texOptions, hash = '') {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-tikz-unicode-'))
+  try {
+    const body = input.replace(/^[\s\S]*?\\begin\{document\}\s*/, '').replace(/\s*\\end\{document\}[\s\S]*$/, '')
+    const pkgLines = []
+    const pkgs = { xcolor: '', tikz: '', ...(texOptions.texPackages ?? {}) }
+    for (const [pkg, opt] of Object.entries(pkgs)) {
+      if (pkg === 'inputenc' || pkg === 'fontenc') continue
+      pkgLines.push(opt ? `\\usepackage[${opt}]{${pkg}}` : `\\usepackage{${pkg}}`)
+    }
+    const libLine = texOptions.tikzLibraries ? `\\usetikzlibrary{${texOptions.tikzLibraries}}` : ''
+    const extraPreamble = texOptions.addToPreamble ?? ''
+    const texDoc = [
+      '\\documentclass[dvisvgm,border=2pt]{standalone}',
+      '\\usepackage[UTF8]{ctex}',
+      ...pkgLines,
+      libLine,
+      extraPreamble,
+      '\\begin{document}',
+      body,
+      '\\end{document}'
+    ].filter(Boolean).join('\n')
+
+    const texFile = path.join(tmpDir, 'diagram.tex')
+    const xdvFile = path.join(tmpDir, 'diagram.xdv')
+    const svgFile = path.join(tmpDir, 'diagram.svg')
+    fs.writeFileSync(texFile, texDoc, 'utf8')
+
+    execFileSync('xelatex', ['-no-pdf', '-interaction=nonstopmode', '-halt-on-error', 'diagram.tex'], {
+      cwd: tmpDir,
+      stdio: 'pipe',
+      timeout: 60000
+    })
+    execFileSync('dvisvgm', ['--no-fonts', '--exact', '-o', svgFile, xdvFile], {
+      cwd: tmpDir,
+      stdio: 'pipe',
+      timeout: 30000
+    })
+
+    const rawSvg = fs.readFileSync(svgFile, 'utf8')
+    const cleaned = optimizeSvg(rawSvg, {
+      plugins: [{ name: 'preset-default', params: { overrides: { cleanupIds: false } } }]
+    }).data
+    const prefix = `t${(hash || sha256(body)).slice(0, 8)}-`
+    return prefixSvgIds(cleaned, prefix)
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
+}
+
+export async function renderTikzSvg(source, info, hash = '') {
   const options = extractTikzOptions(info)
   const normalized = String(source ?? '').replace(/\r\n?/g, '\n').trim()
   const input = normalized.includes('\\begin{document}')
@@ -347,9 +415,14 @@ export async function renderTikzSvg(source, info) {
   try {
     return await tex2svg(input, texOptions)
   } catch (error) {
-    if (error?.name !== 'SvgoParserError') throw error
-    const raw = await tex2svg(input, { ...texOptions, disableSanitize: true })
-    return sanitizeRawTikzSvg(raw)
+    if (error?.name === 'SvgoParserError') {
+      const raw = await tex2svg(input, { ...texOptions, disableSanitize: true })
+      return sanitizeRawTikzSvg(raw)
+    }
+    if (/[^\x00-\x7F]/.test(input)) {
+      return renderUnicodeTikzWithXelatex(input, texOptions, hash)
+    }
+    throw error
   }
 }
 
@@ -360,7 +433,7 @@ export async function ensureTikzCache(tikzDir, blocks, onProgress = null, { keep
     const file = path.join(tikzDir, `${hash}.svg`)
     if (fs.existsSync(file)) continue
     if (onProgress) onProgress({ phase: 'start', hash, file: block.sourceFile })
-    const svg = await renderTikzSvg(block.tex, block.info)
+    const svg = await renderTikzSvg(block.tex, block.info, hash)
     fs.writeFileSync(file, svg, 'utf8')
     rendered += 1
     if (onProgress) onProgress({ phase: 'done', hash, file: block.sourceFile })
