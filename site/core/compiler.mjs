@@ -19,11 +19,11 @@ import tikzjax from 'node-tikzjax'
 import { createHighlighter } from 'shiki'
 import {
   foldPath,
-  isBackslashEscaped,
   isPathInside,
   posixPath,
   withBasePath
 } from './model.mjs'
+import { isBackslashEscaped } from './markdown-scan.mjs'
 import { sha256 } from './build-graph.mjs'
 import { parseWikilinkRaw, rebaseRelativeLinks, resolveWikilinkPath } from './rewrite.mjs'
 

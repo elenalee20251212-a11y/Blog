@@ -14,11 +14,11 @@ import {
 } from '../core/model.mjs'
 import { BuildGraphCache } from '../core/build-graph.mjs'
 import { createCompiler, ensureTikzCache, extractAllTikzBlocks } from '../core/compiler.mjs'
+import { transformOutsideCode } from '../core/markdown-scan.mjs'
 import {
   rebaseRelativeLinks,
   removeFrontmatterField,
   rewriteLinksForMove,
-  transformOutsideCode,
   updateFrontmatterField
 } from '../core/rewrite.mjs'
 import { applyTaxonomyUpdate, undoTaxonomyUpdate } from '../core/taxonomy.mjs'
@@ -255,7 +255,19 @@ try {
   assert.equal(afterSingleEdit.cacheStats.misses, 1, '改普通文章只重编这 1 篇')
   assert.equal(afterSingleEdit.cacheStats.hits, 3)
 
-  // 5. 分类合并链 A -> B -> C + 改名平铺目录 + 轻量撤销
+  // ============================================================================
+  // 5. 分类合并链 A -> B -> C + 真实改名平铺目录 s3 -> s3-final + 撤销完整恢复目录、草稿与正文
+  // 保障功能：多步分类合并串联、真实平铺分类目录改名与撤销后草稿/主文/分类介绍原文全部恢复。
+  // 最后修改：第 108 轮对话（2026-12-18 04:05）
+  // ============================================================================
+  const s3Dir = path.join(paths.categoryRoot, 's3')
+  const s3Md = path.join(s3Dir, 's3.md')
+  const s3FinalDir = path.join(paths.categoryRoot, 's3-final')
+  const s3FinalMd = path.join(s3FinalDir, 's3-final.md')
+  const s3OriginalText = '# 系列三\n\n真实存在的 s3 分类介绍正文。\n'
+  fs.mkdirSync(s3Dir, { recursive: true })
+  fs.writeFileSync(s3Md, s3OriginalText, 'utf8')
+
   const treeDoc = YAML.parse(fs.readFileSync(paths.treeConfigPath, 'utf8'))
   treeDoc.changes = [
     { merge: { from: 'math/alg/s1', into: 'math/alg/s2' } },
@@ -265,14 +277,22 @@ try {
   fs.writeFileSync(paths.treeConfigPath, YAML.stringify(treeDoc), 'utf8')
   const taxResult = applyTaxonomyUpdate(paths)
   assert.equal(taxResult.changed, true)
+  assert.equal(taxResult.summary.renamedCategoryDirs.length, 1, '必须真实执行 1 次平铺分类目录改名（s3 -> s3-final）')
+  assert.equal(fs.existsSync(s3Dir), false, '旧分类目录 s3 应已改名消失')
+  assert.equal(fs.existsSync(s3FinalMd), true, '新分类目录及主文件 s3-final/s3-final.md 必须真实存在')
   assert.ok(fs.readFileSync(artHost, 'utf8').includes('category: math/alg/s3-final'))
   assert.ok(fs.readFileSync(artUnrelated, 'utf8').includes('category: math/alg/s3-final'))
   assert.ok(fs.readFileSync(artDraft, 'utf8').includes('category: math/alg/s3-final'), '草稿归属也应同步更新')
 
-  // 撤销应完整恢复分类树、默认分类与文章归属
-  undoTaxonomyUpdate(paths)
+  // 撤销应完整恢复分类树、默认分类、全部文章（含草稿）归属与 s3/s3.md 原文
+  const undoRes = undoTaxonomyUpdate(paths)
+  assert.equal(undoRes.restoredCategoryDirs, 1, '撤销必须真实恢复 1 个被改名的分类目录')
+  assert.equal(fs.existsSync(s3Md), true, '撤销后 s3/s3.md 必须恢复存在')
+  assert.equal(fs.readFileSync(s3Md, 'utf8'), s3OriginalText, '撤销后 s3.md 正文必须与改名前一致')
+  assert.equal(fs.existsSync(s3FinalDir), false, '撤销后 s3-final 目录必须已移回')
   assert.ok(fs.readFileSync(artHost, 'utf8').includes('category: math/alg/s1'))
   assert.ok(fs.readFileSync(artUnrelated, 'utf8').includes('category: math/alg/s2'))
+  assert.ok(fs.readFileSync(artDraft, 'utf8').includes('category: math/alg/s1'), '撤销后草稿分类也必须恢复回 s1')
 
   // 6. 校验器应拦截非法 slug 与损坏的本地图片引用（代码块内忽略）
   const badArt = writeArticle(
@@ -284,8 +304,9 @@ try {
   )
   const badCheck = validateSiteModel(loadSiteModel(paths))
   assert.ok(badCheck.errors.some((e) => e.includes('slug 无效')), '非法 slug 应被拦截')
-  assert.ok(badCheck.errors.some((e) => e.includes('missing-pic.png')), '损坏本地图片链接应被拦截')
-  assert.ok(!badCheck.errors.some((e) => e.includes('ignored.png')), '代码块内的图片语法不应误报')
+  assert.ok(badCheck.warnings.some((w) => w.includes('missing-pic.png')), '已发布文章缺失本地图片应记入二级警告')
+  assert.ok(!badCheck.errors.some((e) => e.includes('missing-pic.png')), '单篇缺失本地图片不应阻断整站构建')
+  assert.ok(!badCheck.warnings.some((w) => w.includes('ignored.png')) && !badCheck.errors.some((e) => e.includes('ignored.png')), '代码块内的图片语法不应误报')
   fs.rmSync(path.dirname(badArt), { recursive: true, force: true })
 
   // 验证真实 176 篇文章模型可读且无误

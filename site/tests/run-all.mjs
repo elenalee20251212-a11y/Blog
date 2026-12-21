@@ -1,3 +1,8 @@
+/**
+ * @fileoverview 自动化测试总入口：自动发现全库脚本语法检查并依次运行各阶段单元测试与端到端测试。
+ *
+ * 最后修改：第 106 轮对话（2026-12-18 02:37）
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -27,11 +32,18 @@ function runTestFile(relPath) {
   const full = path.join(SITE_ROOT, relPath)
   const res = spawnSync(process.execPath, [full], { cwd: SITE_ROOT, stdio: 'inherit' })
   if (res.status !== 0) {
-    throw new Error(`测试失败：${relPath}（退出码 ${res.status}）`)
+    const detail = res.error
+      ? res.error.message
+      : (res.signal ? `信号 ${res.signal}` : `退出码 ${res.status}`)
+    throw new Error(`测试失败：${relPath}（${detail}）`)
   }
 }
 
 runSyntaxCheck()
+runTestFile('tests/fs-safe.test.mjs')
+runTestFile('tests/model-scan.test.mjs')
+runTestFile('tests/rewrite-articles.test.mjs')
+runTestFile('tests/taxonomy.test.mjs')
 runTestFile('tests/core.test.mjs')
 runTestFile('tests/cli-e2e.test.mjs')
 console.log('\n全部程序自动化测试通过。')

@@ -215,7 +215,7 @@ export async function runDeploy(paths, { message = '', dryRun = false } = {}) {
 
   const taxResult = applyTaxonomyUpdate(paths)
   if (taxResult.changed) {
-    console.log(`分类同步完成：更新了 ${taxResult.plan.articleFileWrites.length} 篇文章归属或引用。`)
+    console.log(`分类同步完成：更新了 ${taxResult.summary.updatedFileCount} 个 Markdown 文件的分类归属或引用。`)
   } else {
     console.log('分类同步完成：分类结构与文章的分类归属没有变化，没有修改分类文件。')
   }

@@ -8,7 +8,7 @@ order: 8
 
 # 第 8 讲
 
-回顾：combinatorial species 是函子 $F:\mathrm{FinSet}^{\times}\to\mathrm{FinSet}^{\times}$，它将有限集 $X$ 映为 $F[X]$，并将双射 $\sigma:X\to Y$ 映为双射 $F[\sigma]:F[X]\to F[Y]$。我们定义了与 $F$ 相关的两个级数：
+回顾：combinatorial species 是函子 $F:\mathrm{FinSet}^{\times}\to\mathrm{FinSet}^{\times}$，它将有限集 $X$ 映为 $F[{X}]$，并将双射 $\sigma:X\to Y$ 映为双射 $F[\sigma]:F[{X}]\to F[{Y}]$。我们定义了与 $F$ 相关的两个级数：
 
 - **生成函数**：$F(z):=\displaystyle\sum_{n=0}^{\infty}|F[n]|\frac{z^n}{n!}$。
 - 原文称 isotype series（IGS）：按重标作用下的同构类计数，$\widetilde{F}(z):=\displaystyle\sum_{n=0}^{\infty}|F[n]/S_n|z^n$。
@@ -50,9 +50,11 @@ $$
 
 两边除以 $|G|$，即得 $|X/G|=\dfrac{1}{|G|}\sum_{g\in G}|X^g|$。$\square$
 
+> 一个证明可以考虑: 考虑 $G$ 的表示 $V=\mathbb{Q}[{X}]$ 的特征标 $\chi:g\to \operatorname{Tr}(g)$ , 则由于 $\frac{1}{|G|}\sum g$ 是 $V\to V^G$ 的投影, 因此 $\frac{1}{|G|}\sum \chi(g)=\dim V^G$ , 而每个轨道上这一投影都是常值映射, 因此 $\dim V^G=|X/G|$ ; 另一方面, 考虑 $X$ 中元素作为 $V$ 的一组基, $\frac{1}{|G|}\sum g$ 的迹是 $\frac{1}{|G|}\sum_g |X^g|$
+
 ## 8.1 循环指标级数
 
-回顾：双射 $\sigma:X\xrightarrow{\sim}X$ 诱导出双射 $F[\sigma]:F[X]\xrightarrow{\sim}F[X]$。
+回顾：双射 $\sigma:X\xrightarrow{\sim}X$ 诱导出双射 $F[\sigma]:F[{X}]\xrightarrow{\sim}F[{X}]$。
 
 **例 8.2**：令 $\mathrm{Par}$ 表示集合划分这一 species。设 $X=\{1,2,3\}$。集合划分为
 
@@ -60,7 +62,7 @@ $$
 F[3]=\{123,\;12\amalg3,\;13\amalg2,\;23\amalg1,\;1\amalg2\amalg3\}.
 $$
 
-考虑置换 $\sigma=(12):\{1,2,3\}\xrightarrow{\sim}\{1,2,3\}$。记 $F[X]^{\sigma}:=\{x\in F[X]\mid F[\sigma](x)=x\}$ 为固定点集合，并以 $|F[X]^{\sigma}|$ 表示其基数。当 $\sigma=(12)$ 时，固定点为
+考虑置换 $\sigma=(12):\{1,2,3\}\xrightarrow{\sim}\{1,2,3\}$。记 $F[{X}]^{\sigma}:=\{x\in F[{X}]\mid F[\sigma](x)=x\}$ 为固定点集合，并以 $|F[{X}]^{\sigma}|$ 表示其基数。当 $\sigma=(12)$ 时，固定点为
 
 $$
 F[3]^{(12)}=\{123,\;12\amalg3,\;1\amalg2\amalg3\}.
@@ -126,14 +128,21 @@ Z_F(z,z^2,\ldots)
 $$
 
 **例 8.6**：
+1. $Z_O(z_1,z_2,\ldots)=0$
+2. $Z_I(z_1,z_2,\ldots)=1$
+3. $Z_Z(z_1,z_2,\ldots)=z_1$
+4. $Z_{\mathrm{Lin}}(z_1,z_2,\ldots)=\displaystyle\sum_{n\geqslant0}z_1^n=\dfrac{1}{1-z_1}$ （只有 $\sigma=\operatorname{id}$ 会固定线序）
+5. $Z_{\mathrm{Perm}}(z_1,z_2,\ldots)=\displaystyle\prod_{k=1}^{\infty}\dfrac{1}{1-z_k}$（每个循环型对应的 $z_1^{t_1}z_2^{t_2}\cdots$ 对应的置换是共轭类轨道, 而 $|F[n]^{\sigma}|$ 则是稳定子大小, 与 $n!$ 抵消.. ）
 
-1. $Z_O(z_1,z_2,\ldots)=0$。
-2. $Z_I(z_1,z_2,\ldots)=1$。
-3. $Z_Z(z_1,z_2,\ldots)=z_1$。
-4. $Z_{\mathrm{Lin}}(z_1,z_2,\ldots)=\displaystyle\sum_{n\geqslant0}z_1^n=\dfrac{1}{1-z_1}$。（只有 $\sigma=\operatorname{id}$ 会固定线序。）
-5. $Z_{\mathrm{Perm}}(z_1,z_2,\ldots)=\displaystyle\prod_{k=1}^{\infty}\dfrac{1}{1-z_k}$。
-6. $Z_E(z_1,z_2,\ldots)=\exp\!\left(\displaystyle\sum_{k=1}^{\infty}\dfrac{z_k}{k}\right)$。（回顾 $E[X]=\{X\}$。）
-7. $Z_{\varepsilon}(z_1,z_2,\ldots)=z_1\exp\!\left(\displaystyle\sum_{k=1}^{\infty}\dfrac{z_k}{k}\right)$。（回顾 $\varepsilon[X]=X$。）
+> 更一般的, 对$$Z_F(z_1,z_2,\ldots)=\sum_{n=0}^{\infty}\frac{1}{n!}\sum_{\sigma\in S_n}|F[n]^{\sigma}|z_1^{t_1(\sigma)}z_2^{t_2(\sigma)}\cdots$$来自相同共轭类的 $\sigma$ 具有相同循环型, 对应的单项式相同, 这样的单项式总共有 $n!/C_{\mathsf{S}_n}(\sigma)$ 个 ( $C$ 是中心化子 ) , 因此$$Z_F(z_1, z_2, \dots) = \sum_{n=0}^{\infty} \sum_{\lambda \vdash n} \frac{\vert{}F[n]^{\sigma_\lambda}\vert{}}{\vert{}C_{S_n}(\sigma_\lambda)\vert{}}\, z_1^{t_1(\lambda)} z_2^{t_2(\lambda)} \cdots$$
+
+6. $Z_E(z_1,z_2,\ldots)=\exp\!\left(\displaystyle\sum_{k=1}^{\infty}\dfrac{z_k}{k}\right)$（回忆 $E[{X}]=\{X\}$）
+
+> 此时 $|C_{\mathsf{S}_n}(\sigma_\lambda)|=\prod_j j^{t_j} (t_j!)$ , 因为共轭会把 $j$-循环恰好保序的映到另一个 $j$-循环. 代入上面的公式立即得到上式.
+
+7. $Z_{\varepsilon}(z_1,z_2,\ldots)=z_1\exp\!\left(\displaystyle\sum_{k=1}^{\infty}\dfrac{z_k}{k}\right)$（回忆 $\varepsilon[{X}]=X$）
+
+> 此时 $|F[n]^{\sigma}|=t_1(\sigma)$ , 因此 $Z_{\varepsilon}$ 是 $Z_E$ 被 $z_1 \frac{\partial }{\partial z_1}$ 作用的结果
 
 **注 8.7**：固定点数 $|F[n]^{\sigma}|$ 仅取决于 $\sigma$ 的循环类型。对任一循环类型为 $t$ 的置换 $\sigma$，记该数为 $|F[n]^t|$。将 $Z_F$ 按循环类型而非置换求和，可得
 
@@ -249,7 +258,7 @@ $$
 
 **例 8.20**：
 
-1. $E=E_{\mathrm{even}}+E_{\mathrm{odd}}$。生成函数（GS）：$e^z=\cosh(z)+\sinh(z)$。isotype series（IGS）：$\dfrac{1}{1-z}=\dfrac{1}{1-z^2}+\dfrac{z}{1-z^2}$。
+1. $E=E_{\mathrm{even}}+E_{\mathrm{odd}}$ . 生成函数（GS）：$e^z=\cosh(z)+\sinh(z)$。isotype series（IGS）：$\dfrac{1}{1-z}=\dfrac{1}{1-z^2}+\dfrac{z}{1-z^2}$。
 2. $F=\displaystyle\sum_{n\geqslant0}F_n$。此外，$F=F_{\mathrm{even}}+F_{\mathrm{odd}}=F_0+F_+$。
 3. $\mathrm{Perm}=\displaystyle\sum_{k\geqslant0}\mathrm{Perm}^{[k]}$，其中 $\mathrm{Perm}^{[k]}$ 是恰有 $k$ 个循环的置换的 species。
 4. $\mathrm{Par}=\displaystyle\sum_{k\geqslant0}\mathrm{Par}^{[k]}$，其中 $\mathrm{Par}^{[k]}$ 是将底集划分成 $k$ 个非空子集的 species。
@@ -265,7 +274,7 @@ $$
 
 1. $\mathrm{Perm}=E\cdot\mathrm{Der}$。生成函数：$\dfrac{1}{1-z}=e^z\cdot\mathrm{Der}(z)$，故 $\mathrm{Der}(z)=\dfrac{e^{-z}}{1-z}$。isotype series：$\displaystyle\prod_{k=1}^{\infty}\frac{1}{1-z^k}=\frac{1}{1-z}\widetilde{\mathrm{Der}}(z)$。
 2. $P=E\cdot E$。从组合上看，$Y\subseteq X$ 对应于分解 $Y\amalg(X\setminus Y)$。生成函数：$P(z)=e^z\cdot e^z=e^{2z}$。
-3. $P^{[k]}=E_k\cdot E$。从组合上看，$P^{[k]}[X]$ 中的一个结构由一个含 $k$ 个元素的子集 $Y$ 及其补集 $X\setminus Y$ 给出，其中 $Y\in E_k[Y]$，而 $X\setminus Y\in E[X\setminus Y]$。生成函数：$P^{[k]}(z)=\dfrac{z^k}{k!}e^z$。
+3. $P^{[k]}=E_k\cdot E$。从组合上看，$P^{[k]}[{X}]$ 中的一个结构由一个含 $k$ 个元素的子集 $Y$ 及其补集 $X\setminus Y$ 给出，其中 $Y\in E_k[Y]$，而 $X\setminus Y\in E[X\setminus Y]$。生成函数：$P^{[k]}(z)=\dfrac{z^k}{k!}e^z$。
 4. **Comp：composition species。** $\mathrm{Comp}^{[k]}$ 表示这样的结构：将底集划分成 $k$ 个非空子集，并把这些子集排成有序组。$\mathrm{Comp}=\displaystyle\sum_{k\geqslant0}\mathrm{Comp}^{[k]}$，且其结构满足 $\mathrm{Comp}^{[k]}=(E_+)^k$。生成函数：$\mathrm{Comp}^{[k]}(z)=(e^z-1)^k$。
 5. $\mathrm{Lin}=1+Z\cdot\mathrm{Lin}$。生成函数：$\mathrm{Lin}(z)=1+z\mathrm{Lin}(z)$，故 $\mathrm{Lin}(z)=\dfrac{1}{1-z}$。
 6. 令 $B$ 表示二叉树对应的 species。递归结构为 $B=1+B\cdot Z\cdot B$。生成函数满足 $B(z)=1+zB(z)^2$，故
