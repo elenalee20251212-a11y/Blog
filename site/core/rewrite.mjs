@@ -1,7 +1,7 @@
 /**
  * @fileoverview Markdown frontmatter 无损改写、站内双括号引用解析以及文件移动/分类改名时的链接批量重写。
  *
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * 本模块位于依赖图第 2 层（仅依赖第 1 层 `fs-safe.mjs`、`markdown-scan.mjs` 与 `yaml`，不跨层调用同层或上层模块），
  * 作为固定边界的黑盒模块向上层提供以下 7 个对外接口：
@@ -12,17 +12,25 @@
  * 5. `findWikilinks`：在非代码、非数学公式区域内扫描全部双括号引用与嵌入（正确跳过反斜杠转义 `\![[...]]` 与 `\[[...]]`）；
  * 6. `rewriteLinksForMove`：文件移动/改名或分类网址多步变更时，在非代码、非数学区域内同步改写双括号引用、
  *    普通 Markdown 相对链接（含嵌套图片、带方括号/圆括号/尖括号/特殊字符路径）以及站内绝对路由（含 `/Blog/` 等部署前缀、
- *    无尾斜杠、编码大小写差异与多步替换串联）；内部自动归一化 `movedFiles` 键，不要求调用方了解内部路径折叠格式；
+ *    无尾斜杠、含 `+`/`&`/`#` 等特殊字符的逐段编解码、编码大小写差异与多步替换串联）；内部自动归一化 `movedFiles` 键，不要求调用方了解内部路径折叠格式；
  * 7. `rebaseRelativeLinks`：临时兼容导出（供尚未进入阶段 5 的 `compiler.mjs` 调用，支持嵌套图片且跳过 `?query`，阶段 5 移除）。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
  * - YAML frontmatter 边界正则、BOM 保留、空文档清理与原换行符恢复逻辑；
  * - 反斜杠转义 `\![[` / `\[[` 的跳过步长、双括号同行闭合扫描与相对路径特殊字符编码格式化；
- * - `movedFiles` 入口键归一化、`routeReplacements` 解码边界匹配、按序串联求最终地址及部署前缀剥离/回拼逻辑。
+ * - `movedFiles` 入口键归一化、`routeReplacements` 按路径段数组精确匹配、按序串联求最终地址及部署前缀剥离/回拼逻辑。
  */
 import path from 'node:path'
 import YAML from 'yaml'
-import { detectEol, normalizeEol } from './fs-safe.mjs'
+import {
+  decodeLocalPath,
+  detectEol,
+  foldPath,
+  normalizeEol,
+  posixPath,
+  splitRouteSegments,
+  stripBasePath
+} from './fs-safe.mjs'
 import {
   isBackslashEscaped,
   replaceMarkdownLinks,
@@ -30,56 +38,14 @@ import {
 } from './markdown-scan.mjs'
 
 // ============================================================================
-// 1. 模块内部常量与路径/编码辅助
-// 保障功能：不依赖同层 model.mjs 完成正斜杠归一化、大小写折叠路径键、安全解码与 CommonMark 标点反转义。
-// 最后修改：第 107 轮对话（2026-12-18 03:06）
+// 1. 模块内部常量与括号平衡辅助
+// 保障功能：定义 frontmatter 与协议正则，复用第 1 层 `fs-safe.mjs` 的唯一路径与 URL 段编解码工具。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 const FRONTMATTER_RE = /^(\uFEFF?)---(\r?\n)([\s\S]*?)\r?\n(---(?:\r?\n|$))/
 const EMPTY_FRONTMATTER_RE = /^(\uFEFF?)---(\r?\n)(---(?:\r?\n|$))/
 const EXTERNAL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i
-const COMMONMARK_PUNCT_ESCAPE_RE = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g
-
-/**
- * 内部辅助：统一将路径分隔符转为正斜杠（跨 Windows/Linux 一致）。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
- */
-function toPosixPath(value) {
-  return String(value ?? '').replace(/\\/g, '/')
-}
-
-/**
- * 内部辅助：将路径解析为绝对路径并统一折叠为小写键（隐藏在模块内部，供移动映射查找复用）。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
- */
-function foldAbsPath(value) {
-  return path.resolve(value).toLocaleLowerCase('en-US')
-}
-
-/**
- * 内部辅助：安全 URL 解码，畸形百分号序列原样返回不抛错。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
- */
-function safeDecodeUri(value) {
-  try {
-    return decodeURI(value)
-  } catch {
-    return value
-  }
-}
-
-/**
- * 内部辅助：安全解码单个路径，同时按 CommonMark 反转义 ASCII 标点转义。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
- */
-function decodeLocalTargetPath(rawPath) {
-  const unescaped = rawPath.replace(COMMONMARK_PUNCT_ESCAPE_RE, '$1')
-  try {
-    return decodeURIComponent(unescaped)
-  } catch {
-    return unescaped
-  }
-}
 
 /**
  * 内部辅助：判断路径字符串中圆括号是否严格成对平衡。
@@ -346,8 +312,8 @@ export function findWikilinks(markdown) {
 // - 自动归一化外部传入的 `movedFiles` 键，不向调用方泄漏内部大小写折叠格式；
 // - 改写 [[wikilink]] / ![[embed]] 时保留 [[#标题]] 与 \![[...]] 不受破坏；
 // - 改写普通 Markdown 相对链接（支持 ![环 $A[X]$]、嵌套图、%23/%3F 特殊字符与不平衡括号）；
-// - 对多步 routeReplacements 按顺序串联求最终地址，兼容根路径 `/`、`/Blog/` 前缀、无尾斜杠、编码大小写差异与边界隔离。
-// 最后修改：第 107 轮对话（2026-12-18 03:06）
+// - 对多步 routeReplacements 按路径段数组串联求最终地址，兼容根路径 `/`、`/Blog/` 前缀、无尾斜杠、含 `+`/`&`/`#` 特殊字符编解码、编码大小写差异与边界隔离。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -359,48 +325,60 @@ function normalizeMovedFilesMap(movedFiles) {
   const normalized = new Map()
   if (!movedFiles) return normalized
   for (const [oldPath, newPath] of movedFiles.entries()) {
-    normalized.set(foldAbsPath(oldPath), path.resolve(newPath))
+    normalized.set(foldPath(oldPath), path.resolve(newPath))
   }
   return normalized
 }
 
 /**
  * 内部辅助：将单条站内网址（可能带 `/Blog/` 部署前缀、查询串或锚点）按多步 `routeReplacements` 顺序串联替换为最终网址。
- * 严格按路径段边界匹配（不把 `/categories/math/s10/` 误判为 `/categories/math/s1/`），
- * 同时兼容无尾斜杠（`/articles/Old` / `/articles/Old#sec`）与百分号编码大小写差异（`%e4%b8%ad` vs `%E4%B8%AD`）。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
+ * 统一按 `/` 逐段解码后比较路径段数组，严格保证：
+ * - 与 `encodeURIComponent` 逐段编码严格互逆，含 `+`/`&`/`#`/`%` 的文章和分类绝不被二次编码或漏改；
+ * - 严格按段边界匹配（不把 `/categories/math/s10/` 或 `%2F` 误判为 `/categories/math/s1/`）；
+ * - 兼容无尾斜杠与百分号编码大小写差异。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  */
 function applySequentialRouteReplacements(rawTarget, routeReplacements, normalizedBase) {
-  if (!routeReplacements.length) return rawTarget
+  if (!routeReplacements.length) {
+    return rawTarget
+  }
 
   const splitIdx = rawTarget.search(/[?#]/)
   const rawPath = splitIdx >= 0 ? rawTarget.slice(0, splitIdx) : rawTarget
   const suffix = splitIdx >= 0 ? rawTarget.slice(splitIdx) : ''
 
-  let prefix = ''
-  let currentPath = rawPath
-  if (normalizedBase && (currentPath === normalizedBase || currentPath.startsWith(`${normalizedBase}/`))) {
-    prefix = normalizedBase
-    currentPath = currentPath.slice(normalizedBase.length) || '/'
-  }
+  const strippedPath = stripBasePath(rawPath, normalizedBase || '/')
+  const hadBasePrefix = Boolean(normalizedBase) && strippedPath !== rawPath
+  const prefix = hadBasePrefix ? normalizedBase : ''
+  let currentPath = strippedPath
 
   let changed = false
   for (const { from, to } of routeReplacements) {
-    if (!from || from === to) continue
-    const decodedCurrent = safeDecodeUri(currentPath)
-    const decodedFromNoSlash = safeDecodeUri(from).replace(/\/+$/, '')
-    const canonicalTo = to.endsWith('/') ? to : `${to}/`
-    if (!decodedFromNoSlash) continue
-
-    if (decodedCurrent === decodedFromNoSlash || decodedCurrent === `${decodedFromNoSlash}/`) {
-      currentPath = canonicalTo
-      changed = true
-    } else if (decodedCurrent.startsWith(`${decodedFromNoSlash}/`)) {
-      const restDecoded = decodedCurrent.slice(decodedFromNoSlash.length + 1)
-      const encodedRest = restDecoded.split('/').map((seg) => encodeURIComponent(seg)).join('/')
-      currentPath = `${canonicalTo}${encodedRest}`
-      changed = true
+    if (!from || from === to) {
+      continue
     }
+    const fromSegs = splitRouteSegments(from)
+    if (!fromSegs.length) {
+      continue
+    }
+    const curSegs = splitRouteSegments(currentPath)
+    if (curSegs.length < fromSegs.length) {
+      continue
+    }
+    if (!fromSegs.every((seg, idx) => curSegs[idx] === seg)) {
+      continue
+    }
+
+    const canonicalTo = to.endsWith('/') ? to : `${to}/`
+    const restSegs = curSegs.slice(fromSegs.length)
+    if (restSegs.length === 0) {
+      currentPath = canonicalTo
+    } else {
+      const hadTrailingSlash = currentPath.endsWith('/')
+      const encodedRest = restSegs.map((seg) => encodeURIComponent(seg)).join('/')
+      currentPath = `${canonicalTo}${encodedRest}${hadTrailingSlash ? '/' : ''}`
+    }
+    changed = true
   }
   return changed ? `${prefix}${currentPath}${suffix}` : rawTarget
 }
@@ -444,21 +422,21 @@ function rewriteRelativeMarkdownTarget(rawTarget, { oldSourceFile, newSourceFile
 
   const hadDotSlash = rawPath.startsWith('./')
   const hadEncodedSpaces = /%20/i.test(rawPath)
-  const decodedPath = decodeLocalTargetPath(rawPath)
+  const decodedPath = decodeLocalPath(rawPath)
   const resolvedTarget = path.resolve(path.dirname(oldSourceFile), decodedPath)
-  const movedTarget = foldedMovedFiles.get(foldAbsPath(resolvedTarget))
+  const movedTarget = foldedMovedFiles.get(foldPath(resolvedTarget))
   if (!movedTarget && !sourceDirChanged) {
     return { changed: false }
   }
 
   const finalTarget = movedTarget ?? resolvedTarget
-  let nextRel = toPosixPath(path.relative(path.dirname(newSourceFile), finalTarget))
+  let nextRel = posixPath(path.relative(path.dirname(newSourceFile), finalTarget))
   if (!nextRel) nextRel = path.basename(finalTarget)
   if (hadDotSlash && !nextRel.startsWith('../') && !nextRel.startsWith('./')) {
     nextRel = `./${nextRel}`
   }
 
-  const oldNormalized = toPosixPath(decodedPath).replace(/^\.\//, '')
+  const oldNormalized = posixPath(decodedPath).replace(/^\.\//, '')
   const newNormalized = nextRel.replace(/^\.\//, '')
   if (oldNormalized === newNormalized) {
     return { changed: false }
@@ -496,7 +474,7 @@ export function rewriteLinksForMove(markdown, {
   basePath = ''
 }) {
   const foldedMovedFiles = normalizeMovedFilesMap(movedFiles)
-  const sourceDirChanged = foldAbsPath(path.dirname(oldSourceFile)) !== foldAbsPath(path.dirname(newSourceFile))
+  const sourceDirChanged = foldPath(path.dirname(oldSourceFile)) !== foldPath(path.dirname(newSourceFile))
   const normalizedBase = basePath && basePath !== '/' ? String(basePath).replace(/\/+$/, '') : ''
   let next = String(markdown ?? '')
 
@@ -506,14 +484,14 @@ export function rewriteLinksForMove(markdown, {
     if (!link.target || EXTERNAL_SCHEME_RE.test(link.target)) continue
     const rootRelative = link.target.startsWith('/')
     const resolvedTarget = resolveWikilinkPath(link.target, oldSourceFile, siteRoot)
-    const movedTarget = foldedMovedFiles.get(foldAbsPath(resolvedTarget))
+    const movedTarget = foldedMovedFiles.get(foldPath(resolvedTarget))
     if (!movedTarget && (!sourceDirChanged || rootRelative)) continue
 
     const finalTarget = movedTarget ?? resolvedTarget
     const hadExt = Boolean(path.extname(link.target)) && !/^\.\d+$/.test(path.extname(link.target))
     let nextTarget = rootRelative
-      ? '/' + toPosixPath(path.relative(siteRoot, finalTarget))
-      : toPosixPath(path.relative(path.dirname(newSourceFile), finalTarget))
+      ? '/' + posixPath(path.relative(siteRoot, finalTarget))
+      : posixPath(path.relative(path.dirname(newSourceFile), finalTarget))
     if (!hadExt && nextTarget.endsWith('.md')) {
       nextTarget = nextTarget.slice(0, -3)
     }
@@ -584,7 +562,7 @@ export function rewriteLinksForMove(markdown, {
  * @returns {string} 重算相对路径后的 Markdown。
  */
 export function rebaseRelativeLinks(markdown, fromDir, toDir) {
-  const prefix = toPosixPath(path.relative(toDir, fromDir))
+  const prefix = posixPath(path.relative(toDir, fromDir))
   const rebaseText = (text) =>
     replaceMarkdownLinks(text, (link) => {
       const nextLabel = link.label.includes('![') ? rebaseText(link.label) : link.label

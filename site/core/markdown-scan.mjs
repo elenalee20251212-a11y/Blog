@@ -1,9 +1,9 @@
 /**
  * @fileoverview 全站统一的 Markdown 代码区域、数学公式定界跳过与标准链接扫描器。
  *
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
- * 本模块位于依赖图第 1 层（零本地模块依赖），作为固定边界的黑盒模块向上层提供以下 7 个对外接口，
+ * 本模块位于依赖图第 1 层（零本地模块依赖），作为固定边界的黑盒模块向上层提供以下 8 个对外接口，
  * 保障断链校验、分类摘要提取、站内链接改写、嵌入章节定位与搜索纯文本提取共用同一套扫描规则：
  * 1. `isBackslashEscaped`：判断指定位置前是否有奇数个反斜杠（供编译器与重写器统一判定转义）；
  * 2. `scanCodeRegions`：扫描全部围栏代码块（支持 4 反引号包 3 反引号、波浪线、引用块内围栏与列表内缩进围栏，
@@ -14,7 +14,8 @@
  * 5. `stripCodeAndMath`：剥离代码块与数学公式区间（支持保留行内代码且不受行内代码中 `$` 干扰），供摘要与纯文本提取使用；
  * 6. `findMarkdownLinks`：扫描非代码、非数学区域内的全部顶层非重叠标准 Markdown 链接与图片，
  *    支持说明文字嵌套方括号（如 `![环 $A[X]$ 的图](fig.png)`、`![[0,1] 闭区间](fig.png)`）与路径成对圆括号或 `<...>`；
- * 7. `replaceMarkdownLinks`：使用与 `findMarkdownLinks` 完全同一套扫描器改写标准 Markdown 链接。
+ * 7. `collectAllMarkdownLinks`：在 `findMarkdownLinks` 基础上递归展开链接文字内的嵌套图片与嵌套链接，供全站断链与删除引用拦截共用；
+ * 8. `replaceMarkdownLinks`：使用与 `findMarkdownLinks` 完全同一套扫描器改写标准 Markdown 链接。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
  * - 行偏移表构建、制表符 4 列展开宽度计算与围栏引用层数/缩进闭合规则；
@@ -767,6 +768,28 @@ export function findMarkdownLinks(markdown) {
     }
   }
   return results
+}
+
+/**
+ * 递归收集非代码、非数学区域内的全部标准 Markdown 链接与图片（包括链接文字里嵌套的图片或内层链接，
+ * 如 `[![图](a.png)](b.html)`），供断链检查与删除分类引用检查统一复用。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ *
+ * @param {string} markdown Markdown 源文本。
+ * @returns {ReturnType<typeof findMarkdownLinks>} 含嵌套内层链接在内的全部链接数组。
+ */
+export function collectAllMarkdownLinks(markdown) {
+  const collected = []
+  const visit = (text) => {
+    for (const link of findMarkdownLinks(text)) {
+      collected.push(link)
+      if (link.label && link.label.includes('](')) {
+        visit(link.label)
+      }
+    }
+  }
+  visit(markdown)
+  return collected
 }
 
 /**

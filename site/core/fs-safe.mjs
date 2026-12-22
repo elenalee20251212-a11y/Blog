@@ -1,17 +1,19 @@
 /**
- * @fileoverview 底层文件系统安全操作、跨进程排他写锁、多文件内存回滚与通用文本/日期工具。
+ * @fileoverview 底层文件系统安全操作、跨平台路径与网址段编解码工具、跨进程排他写锁、多文件内存回滚与通用文本/日期工具。
  *
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * 本模块位于依赖图第 1 层（零本地模块依赖），作为固定边界的黑盒模块向上层提供以下 4 组对外能力与接口：
- * 1. 文本换行符与本地日期时间工具：`detectEol`、`normalizeEol`、`localDateString`、`localDateTimeString`；
- * 2. 单文件安全写入与跨平台改名：`writeFileAtomic`、`renameCaseSafe`；
+ * 1. 文本换行符、本地日期时间与跨平台路径/网址段基础工具：`detectEol`、`normalizeEol`、`localDateString`、`localDateTimeString`、
+ *    `posixPath`、`foldKey`、`foldPath`、`isPathInside`、`walkFiles`、`findCaseInsensitiveEntry`、
+ *    `decodeLocalPath`、`splitRouteSegments`、`stripBasePath`；
+ * 2. 单文件安全写入与跨平台改名：`writeFileAtomic`、`renameCaseSafe`（区分大小写文件系统上拒绝用仅大小写不同路径覆盖独立文件）；
  * 3. 进程存活检测与站点级排他写锁：`isPidAlive`、`getWriteLockDir`、`isWriteLocked`、`withWriteLock`、`withWriteLockAsync`；
- * 4. 多文件内存回滚事务：`FileTransaction`。
+ * 4. 多文件内存回滚事务：`FileTransaction`（改名前按真实文件标识核对，拒绝静默覆盖独立目标）。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
  * - Windows 句柄短暂占用时的退避重试循环与同步/异步休眠机制；
- * - 临时文件后缀命名、仅大小写改名时的临时中转路径命名与失败回退；
+ * - 临时文件后缀命名、仅大小写改名时的文件 inode 核对、临时中转路径命名与失败回退；
  * - 写锁目录内 `owner.json` 格式、唯一令牌核对、过期锁先移出再删除的抢占逻辑，以及
  *   `AsyncLocalStorage` 对同链嵌套重入与同进程并行异步互斥的区分；
  * - 事务每步回滚闭包的栈结构与分步清理逻辑。
@@ -27,10 +29,13 @@ import crypto from 'node:crypto'
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 // ============================================================================
-// 模块内部常量与状态（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 模块内部常量与状态
+// 保障功能：集中保存重试错误码、同进程写锁映射表、异步调用链令牌存储与 CommonMark 标点反转义正则。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 const RETRYABLE_FS_CODES = new Set(['EPERM', 'EBUSY', 'EACCES'])
+const COMMONMARK_PUNCT_ESCAPE_RE = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g
 const activeProcessLocks = new Map() // key -> { token, lockDir }
 const asyncLockStore = new AsyncLocalStorage() // Map<key, token>
 
@@ -52,7 +57,11 @@ function delayAsync(ms) {
 }
 
 // ============================================================================
-// 1. 文本换行符与本地日期时间工具（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 1. 文本换行符、本地日期时间与跨平台路径/网址段基础工具
+// 保障功能：全站唯一实现换行符检测归一化、本地日期时间格式化、正斜杠路径转换、忽略大小写折叠键、
+// 目录越界判定、不跳过 `[` 的递归遍历、忽略大小写磁盘项查找、CommonMark 标点反转义本地路径解码、
+// 按 `/` 逐段 URL 解码以及部署前缀剥离，杜绝上层各模块各自重复实现导致编解码或路径口径不一致。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -107,8 +116,173 @@ export function localDateTimeString(date = new Date()) {
   return `${localDateString(date)} ${hh}:${mm}:${ss}`
 }
 
+/**
+ * 将路径中的所有反斜杠统一转换为正斜杠（在 Windows 与 Linux 上行为一致）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ *
+ * @param {string} value 路径字符串。
+ * @returns {string} 正斜杠路径。
+ */
+export function posixPath(value) {
+  return String(value ?? '').replace(/\\/g, '/')
+}
+
+/**
+ * 返回与系统语言环境无关的小写归一化键，用于全站忽略大小写的唯一性判定。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ *
+ * @param {string} value 原始标识。
+ * @returns {string} 小写键。
+ */
+export function foldKey(value) {
+  return String(value ?? '').toLocaleLowerCase('en-US')
+}
+
+/**
+ * 将路径解析为绝对路径并统一折叠为小写键（用于跨大小写路径索引）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ *
+ * @param {string} value 文件或目录路径。
+ * @returns {string} 归一化后的绝对路径键。
+ */
+export function foldPath(value) {
+  return foldKey(path.resolve(value))
+}
+
+/**
+ * 判断目标路径是否严格位于指定目录内部（或与该目录相同），用于拦截 `..` 路径越界；
+ * 不会把目录内以 `..` 开头的合法文件名（如 `..note.md`）误判为越界。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ *
+ * @param {string} directory 边界目录。
+ * @param {string} target 待校验路径。
+ * @returns {boolean} 在目录内返回 true，越界返回 false。
+ */
+export function isPathInside(directory, target) {
+  const relative = path.relative(path.resolve(directory), path.resolve(target))
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+}
+
+/**
+ * 递归列出目录下的全部普通文件路径（按字典序排序），支持忽略指定目录名。
+ * 不跳过名称含 `[` 的目录，避免漏复制作者附件子目录。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ *
+ * @param {string} root 起始目录。
+ * @param {{ ignoreDirs?: string[] }} [options] 忽略目录名列表。
+ * @returns {string[]} 排序后的文件绝对路径列表。
+ */
+export function walkFiles(root, { ignoreDirs = [] } = {}) {
+  const files = []
+  if (!fs.existsSync(root)) {
+    return files
+  }
+  const ignored = new Set(ignoreDirs)
+  const visit = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name)
+      if (entry.isDirectory()) {
+        if (ignored.has(entry.name)) {
+          continue
+        }
+        visit(full)
+      } else if (entry.isFile()) {
+        files.push(full)
+      }
+    }
+  }
+  visit(root)
+  files.sort((a, b) => a.localeCompare(b))
+  return files
+}
+
+/**
+ * 在父目录中查找与指定名称忽略大小写重名的磁盘条目（跨 Windows 与 Linux 一致）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ *
+ * @param {string} parentDir 父目录路径。
+ * @param {string} name 目标条目名称。
+ * @returns {{ name: string, fullPath: string } | null} 命中条目，未找到返回 null。
+ */
+export function findCaseInsensitiveEntry(parentDir, name) {
+  if (!fs.existsSync(parentDir)) {
+    return null
+  }
+  const folded = foldKey(name)
+  for (const entry of fs.readdirSync(parentDir)) {
+    if (foldKey(entry) === folded) {
+      return { name: entry, fullPath: path.join(parentDir, entry) }
+    }
+  }
+  return null
+}
+
+/**
+ * 按 CommonMark 规则反转义本地链接路径中的反斜杠标点（如 `foo\(1\).png` -> `foo(1).png`）并安全解码百分号编码。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ *
+ * @param {string} rawPath 原始本地路径字符串。
+ * @returns {string} 反转义并解码后的路径。
+ */
+export function decodeLocalPath(rawPath) {
+  const unescaped = String(rawPath ?? '').replace(COMMONMARK_PUNCT_ESCAPE_RE, '$1')
+  try {
+    return decodeURIComponent(unescaped)
+  } catch {
+    return unescaped
+  }
+}
+
+/**
+ * 将站内网址路径按 `/` 拆分为逐段 `decodeURIComponent` 解码后的数组（与 `encodeURIComponent` 逐段编码严格互逆，
+ * 避免 `decodeURI` 遗漏 `%2B`/`%26`/`%23` 导致二次编码或匹配失败，同时防止 `%2F` 跨段误匹配）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ *
+ * @param {string} routePath 站内路径（不含查询串和锚点）。
+ * @returns {string[]} 逐段解码后的路径段数组。
+ */
+export function splitRouteSegments(routePath) {
+  const trimmed = String(routePath ?? '').replace(/^\/+|\/+$/g, '')
+  if (!trimmed) {
+    return []
+  }
+  return trimmed.split('/').map((seg) => {
+    try {
+      return decodeURIComponent(seg)
+    } catch {
+      return seg
+    }
+  })
+}
+
+/**
+ * 剥离网址开头的站点子路径前缀（如 `/Blog/`），同时正确处理不带末尾斜杠的精确匹配（如 `/Blog` -> `/`）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ *
+ * @param {string} urlPath 原始请求或链接路径。
+ * @param {string} [basePath='/'] 站点子路径前缀。
+ * @returns {string} 去掉前缀后的站内路径。
+ */
+export function stripBasePath(urlPath, basePath = '/') {
+  const raw = String(urlPath ?? '')
+  const normalizedBase = basePath === '/' ? '' : String(basePath).replace(/\/+$/, '')
+  if (!normalizedBase) {
+    return raw
+  }
+  if (raw === normalizedBase) {
+    return '/'
+  }
+  if (raw.startsWith(`${normalizedBase}/`)) {
+    return raw.slice(normalizedBase.length)
+  }
+  return raw
+}
+
 // ============================================================================
-// 2. 单文件安全写入与跨平台改名（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 2. 单文件安全写入与跨平台改名
+// 保障功能：Windows 句柄短暂占用退避重试、先写临时文件再替换原文件、仅大小写改名经临时路径中转并在
+// 区分大小写文件系统上通过真实文件标识（dev + ino）阻止静默覆盖独立文件。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -214,10 +388,26 @@ export function writeFileAtomic(filePath, content, encoding = 'utf8') {
 }
 
 /**
- * 跨平台安全改名（带 Windows 短暂占用退避重试）：当源路径与目标路径仅大小写不同时，自动经由临时名称分两步改名。
+ * 内部辅助：判断两个已存在的路径是否指向底层同一个文件或目录（按 dev 与 ino 精确比对）。
+ * Why: 在 Windows/macOS 大小写不敏感文件系统上，`Foo.md` 与 `foo.md` 指向同一文件；
+ * 但在 Linux 区分大小写文件系统上，两者可能是两个独立文件，不能绕过防覆盖保护。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ */
+function isSameExistingPath(from, to) {
+  if (!fs.existsSync(from) || !fs.existsSync(to)) {
+    return false
+  }
+  const statFrom = fs.lstatSync(from, { bigint: true })
+  const statTo = fs.lstatSync(to, { bigint: true })
+  return statFrom.dev === statTo.dev && statFrom.ino === statTo.ino
+}
+
+/**
+ * 跨平台安全改名（带 Windows 短暂占用退避重试）：当源路径与目标路径仅大小写不同且指向同一文件时，
+ * 自动经由临时名称分两步改名；若在区分大小写文件系统上目标已是另一独立文件，立即报错拒绝静默覆盖。
  * Why: 在 Windows/macOS 默认大小写不敏感文件系统上，直接 `rename('Foo', 'foo')` 往往不改变磁盘真实大小写。
  * 若第二步改名失败且退回原名也失败，会抛出同时包含原错误和临时路径的明确异常，绝不静默遗留未知中间态。
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * @param {string} oldPath 原文件或目录路径。
  * @param {string} newPath 新文件或目录路径。
@@ -226,30 +416,41 @@ export function writeFileAtomic(filePath, content, encoding = 'utf8') {
 export function renameCaseSafe(oldPath, newPath, options = {}) {
   const from = path.resolve(oldPath)
   const to = path.resolve(newPath)
-  if (from === to) return
-  if (from.toLowerCase() === to.toLowerCase()) {
-    const tempPath = `${from}.case-tmp.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}`
-    renameWithRetry(from, tempPath, options)
-    try {
-      renameWithRetry(tempPath, to, options)
-    } catch (error) {
-      try {
-        if (fs.existsSync(tempPath) && !fs.existsSync(from)) renameWithRetry(tempPath, from, options)
-      } catch (restoreError) {
-        throw new Error(
-          `改名失败（${error?.message || String(error)}），且退回原路径失败（${restoreError?.message || String(restoreError)}）；`
-          + `原文件目前停留在临时路径：${tempPath}`
-        )
-      }
-      throw error
-    }
+  if (from === to) {
     return
+  }
+  if (from.toLowerCase() === to.toLowerCase()) {
+    if (fs.existsSync(to)) {
+      if (!isSameExistingPath(from, to)) {
+        throw new Error(`目标路径已存在（与源路径为不同文件），禁止直接覆盖改名：${to}`)
+      }
+      const tempPath = `${from}.case-tmp.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}`
+      renameWithRetry(from, tempPath, options)
+      try {
+        renameWithRetry(tempPath, to, options)
+      } catch (error) {
+        try {
+          if (fs.existsSync(tempPath) && !fs.existsSync(from)) {
+            renameWithRetry(tempPath, from, options)
+          }
+        } catch (restoreError) {
+          throw new Error(
+            `改名失败（${error?.message || String(error)}），且退回原路径失败（${restoreError?.message || String(restoreError)}）；`
+            + `原文件目前停留在临时路径：${tempPath}`
+          )
+        }
+        throw error
+      }
+      return
+    }
   }
   renameWithRetry(from, to, options)
 }
 
 // ============================================================================
-// 3. 进程存活检测与站点级跨进程排他写锁（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 3. 进程存活检测与站点级跨进程排他写锁
+// 保障功能：进程存活判定、同调用链安全重入、同进程并行异步互斥、跨进程目录排他锁与过期锁安全接管。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -505,9 +706,9 @@ export function withWriteLock(siteRoot, fn, options = {}) {
  *
  * - 同一异步调用链内部的嵌套调用自动重入（不会自锁死）；
  * - 同一进程内两个并行的独立异步任务严格互斥排队，使用非阻塞定时等待不卡死事件循环；
- * - 跨进程竞争同样按目录排他锁与 deadline 超时排队等待；
+ * - 跨进程竞争同样按目录排他锁与超时截止时间排队等待；
  * - 无论正常完成还是异常 reject，均保证释放写锁。
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
  *
  * @template T
  * @param {string} siteRoot 站点根目录。
@@ -562,7 +763,10 @@ export async function withWriteLockAsync(
 }
 
 // ============================================================================
-// 4. 多文件内存回滚事务（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 4. 多文件内存回滚事务
+// 保障功能：记录新建目录、覆写文件与改名操作的内存撤销栈，失败时按逆序尽力恢复全部已落盘改动并
+// 拒绝在改名时静默覆盖已存在的独立文件。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -644,8 +848,8 @@ export class FileTransaction {
 
   /**
    * 改名文件或目录，回滚时改回原路径（支持仅大小写变更）。
-   * 若目标路径已存在且并非同一路径的仅大小写变更，立即抛错拒绝静默覆盖。
-   * 最后修改：第 103 轮对话（2026-12-17 07:35）
+   * 若目标路径已存在且并非同一底层文件的仅大小写变更（按 dev + ino 核对），立即抛错拒绝静默覆盖。
+   * 最后修改：第 112 轮对话（2026-12-21 07:25）
    *
    * @param {string} oldPath 原路径。
    * @param {string} newPath 新路径。
@@ -653,9 +857,11 @@ export class FileTransaction {
   rename(oldPath, newPath) {
     const from = path.resolve(oldPath)
     const to = path.resolve(newPath)
-    if (from === to) return
+    if (from === to) {
+      return
+    }
     const caseOnly = from.toLowerCase() === to.toLowerCase()
-    if (!caseOnly && fs.existsSync(to)) {
+    if (fs.existsSync(to) && !(caseOnly && isSameExistingPath(from, to))) {
       throw new Error(`目标路径已存在，禁止在事务中直接覆盖改名：${to}`)
     }
     renameCaseSafe(from, to)

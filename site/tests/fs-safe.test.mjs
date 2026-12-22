@@ -1,22 +1,39 @@
 /**
  * @fileoverview 第一阶段黑盒接口回归测试（覆盖 fs-safe、logger、build-graph 的全部对外功能与异常边界）。
  *
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * 保障覆盖的全部场景：
+ * - 换行符保留、本地日期时间、跨平台路径与逐段网址解码工具；
+ * - 单文件临时替换写盘、Windows 句柄占用重试、Linux 仅大小写不同独立文件防覆盖（按 dev + ino 核对）；
+ * - 同步/异步排他写锁（同链重入、并行互斥、跨进程竞争与过期锁安全接管）；
+ * - `FileTransaction` 写盘/建目录/改名失败回滚与防覆盖保护；
+ * - 命令与子进程日志落盘、只读关闭零写盘、自动清理旧日志、目录删除重建与永久写盘失败降级告警；
+ * - `BuildGraphCache` 大小写保真依赖、版本号失效、畸形项防假命中与只读模式零写盘。
+ *
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import {
+  decodeLocalPath,
   detectEol,
   FileTransaction,
+  findCaseInsensitiveEntry,
+  foldKey,
+  foldPath,
   getWriteLockDir,
+  isPathInside,
   isPidAlive,
   isWriteLocked,
   localDateString,
   localDateTimeString,
   normalizeEol,
+  posixPath,
   renameCaseSafe,
+  splitRouteSegments,
+  stripBasePath,
+  walkFiles,
   withWriteLock,
   withWriteLockAsync,
   writeFileAtomic
@@ -30,15 +47,59 @@ const sandbox = path.join(SITE_ROOT, '.cache', `test-fs-safe-${process.pid}-${Da
 try {
   fs.mkdirSync(sandbox, { recursive: true })
 
-  // 1. 换行符保留与本地日期时间格式化（不依赖特定时区）
+  // ============================================================================
+  // 1. 换行符、本地日期时间与跨平台路径/网址段基础工具
+  // 保障功能：验证第 1 层唯一路径与逐段解码工具（含 `+`/`&`/`#`、`%2F` 段隔离、`..note.md` 不误判越界、大小写目录项查找）。
+  // 最后修改：第 112 轮对话（2026-12-21 07:25）
+  // ============================================================================
   assert.equal(detectEol('a\r\nb\r\n'), '\r\n')
   assert.equal(detectEol('a\nb\n'), '\n')
   assert.equal(normalizeEol('a\nb\r\nc', '\r\n'), 'a\r\nb\r\nc')
   const fixedLocal = new Date(2026, 0, 5, 1, 2, 3)
   assert.equal(localDateString(fixedLocal), '2026-01-05')
   assert.equal(localDateTimeString(fixedLocal), '2026-01-05 01:02:03')
+  assert.equal(posixPath('a\\b\\c.md'), 'a/b/c.md')
+  assert.equal(foldKey('A+B'), 'a+b')
+  assert.equal(foldPath(path.join(sandbox, 'Sub', 'F.md')), foldPath(path.join(sandbox, 'sub', 'f.md')))
+  assert.equal(isPathInside(sandbox, path.join(sandbox, '..note.md')), true)
+  assert.equal(isPathInside(sandbox, path.join(sandbox, '..', 'escape.md')), false)
+  assert.equal(decodeLocalPath('foo\\(1\\)%20%2B.png'), 'foo(1) +.png')
+  assert.deepEqual(splitRouteSegments('/categories/math/alg/c%2B%2B/'), ['categories', 'math', 'alg', 'c++'])
+  assert.deepEqual(splitRouteSegments('/categories/math/alg%2Fsub/'), ['categories', 'math', 'alg/sub'])
+  assert.equal(stripBasePath('/Blog/categories/a/', '/Blog/'), '/categories/a/')
+  assert.equal(stripBasePath('/Blog', '/Blog/'), '/')
 
+  // 模拟 Linux 区分大小写文件系统上存在两个仅大小写不同的独立文件（不同 ino）：
+  // renameCaseSafe 与 FileTransaction.rename 都必须拒绝静默覆盖！
+  const linuxCaseFile = path.join(sandbox, 'LinuxFoo.md')
+  fs.writeFileSync(linuxCaseFile, 'upper\n', 'utf8')
+  const foundEntry = findCaseInsensitiveEntry(sandbox, 'linuxfoo.md')
+  assert.equal(foundEntry?.name, 'LinuxFoo.md')
+  const origLstatSync = fs.lstatSync
+  const origExistsSync = fs.existsSync
+  const fakeTarget = path.join(sandbox, 'linuxfoo.md')
+  fs.existsSync = (p) => (path.resolve(String(p)) === path.resolve(fakeTarget) ? true : origExistsSync(p))
+  fs.lstatSync = (p, opts) => {
+    const resolved = path.resolve(String(p))
+    if (resolved === path.resolve(linuxCaseFile)) return { dev: 1n, ino: 1001n }
+    if (resolved === path.resolve(fakeTarget)) return { dev: 1n, ino: 2002n }
+    return origLstatSync(p, opts)
+  }
+  try {
+    assert.throws(() => renameCaseSafe(linuxCaseFile, fakeTarget), /不同文件/)
+    const linuxTx = new FileTransaction()
+    assert.throws(() => linuxTx.rename(linuxCaseFile, fakeTarget), /禁止在事务中直接覆盖改名/)
+  } finally {
+    fs.lstatSync = origLstatSync
+    fs.existsSync = origExistsSync
+  }
+  assert.equal(walkFiles(sandbox).some((f) => path.basename(f) === 'LinuxFoo.md'), true)
+
+  // ============================================================================
   // 2. renameCaseSafe 参数校验、临时文件替换（含 Buffer 与自动建父目录）、失败保原文且无 .tmp 残留
+  // 保障功能：校验非法重试次数与空内容入参、支持二进制 Buffer 写盘与自动建父目录、写盘失败保原文且不留 `.tmp` 垃圾、验证 Windows 句柄占用退避重试。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   assert.throws(() => renameCaseSafe(path.join(sandbox, 'a'), path.join(sandbox, 'b'), { attempts: 0 }), RangeError)
   assert.throws(() => writeFileAtomic(path.join(sandbox, 'bad.txt'), undefined), TypeError)
   assert.throws(() => writeFileAtomic(path.join(sandbox, 'bad.txt'), null), TypeError)
@@ -79,14 +140,22 @@ try {
     fs.renameSync = realRenameSync
   }
 
+  // ============================================================================
   // 3. 仅改大小写的两步安全改名
+  // 保障功能：验证在 Windows/macOS 大小写不敏感文件系统上通过临时中转路径真正修改磁盘真实大小写。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   const caseFile = path.join(sandbox, 'MixedCase.md')
   fs.writeFileSync(caseFile, 'content', 'utf8')
   const renamedCaseFile = path.join(sandbox, 'mixedcase.md')
   renameCaseSafe(caseFile, renamedCaseFile)
   assert.ok(fs.readdirSync(sandbox).includes('mixedcase.md'), '改名后磁盘真实文件名应变为小写')
 
-  // 4. 同步与异步排他写锁：同链重入不死锁；异常/reject 必释放；重复释放同一句柄不提前解开外层锁；
+  // ============================================================================
+  // 4. 同步与异步排他写锁（重入、互斥与异常释放）
+  // 保障功能：同链重入不死锁、异常/reject 必释放、重复释放不误解外层锁、同步回调拒返回 Promise、同进程并行异步严格互斥。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   //    同进程内两个并行独立异步任务严格互斥排队（绝不并发进临界区）
   const lockSite = path.join(sandbox, 'lock-site')
   fs.mkdirSync(lockSite, { recursive: true })
@@ -153,7 +222,11 @@ try {
   assert.equal(events.length, 4)
   assert.equal(isWriteLocked(lockSite), false)
 
-  // 5. 写锁保护：2 秒初始化宽限期内不误删；外部清锁后其他进程新建空锁目录不被误删；过期空锁与死 PID 锁自动清理；
+  // ============================================================================
+  // 5. 写锁过期接管与初始化宽限期保护
+  // 保障功能：2 秒初始化宽限期内不误删新锁、外部清锁后其他进程新建空锁不被误删、过期空锁与死进程锁自动安全清理。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   //    清理持续失败也必须按 waitMs 超时（绝不死循环）
   const lockDir = getWriteLockDir(lockSite)
 
@@ -218,7 +291,11 @@ try {
     process.kill = realKill
   }
 
-  // 6. 真正跨进程并发排队（显式断言父进程逻辑确实执行过，且任何异常均先清理子进程）
+  // ============================================================================
+  // 6. 真正跨进程并发排队
+  // 保障功能：子进程持锁期间父进程阻塞等待直至锁释放，任何异常均先清理子进程不留孤儿。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   const holderScript = [
     `import { withWriteLockAsync } from ${JSON.stringify(new URL('../core/fs-safe.mjs', import.meta.url).href)};`,
     `await withWriteLockAsync(${JSON.stringify(lockSite)}, async () => {`,
@@ -260,7 +337,11 @@ try {
   })
   assert.equal(parentLockChecked, true, '跨进程测试必须真实执行父进程抢锁断言，不得静默跳过')
 
-  // 7. 内存回滚事务 FileTransaction：多步写入/新建/改名回滚、拒绝覆盖已有目标、同文件二次写入、保留非空父目录、回滚自身失败汇总
+  // ============================================================================
+  // 7. 内存回滚事务 FileTransaction
+  // 保障功能：多步写入/新建/改名逆序回滚、拒绝覆盖已有目标、同文件二次写入恢复初版、保留非空父目录、回滚自身失败汇总报告。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   const txDir = path.join(sandbox, 'tx-test')
   const existingFile = path.join(txDir, 'keep.md')
   const nestedNewFile = path.join(txDir, 'deep', 'nested', 'created.md')
@@ -298,7 +379,12 @@ try {
   assert.throws(() => txPartial.rollback(), /回滚未完全成功[\s\S]*git status/)
   assert.equal(fs.readFileSync(existingFile, 'utf8'), '原文内容', '某一步回滚失败后仍必须继续恢复其余步骤')
 
-  // 8. 日志模块：纯只读关闭零写盘、开启缺 siteRoot 报错、同毫秒连建不撞名、按最旧顺序淘汰且保活跃日志与非 .log 文件、
+  // ============================================================================
+  // 8. 命令与子进程运行日志模块
+  // 保障功能：只读关闭零写盘、开启缺 siteRoot 报错、同毫秒连建不撞名、按最旧顺序淘汰且保活跃与非 .log 文件、
+  // 建目录/追加/清理旧日志遇到任意磁盘或权限异常均向 stderr 降级告警，绝不崩溃主命令。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   //    close({ ok: false })、子进程非零退出与 spawn 失败、运行中删日志目录不崩进程
   const readOnlySite = path.join(sandbox, 'readonly-log-site')
   fs.mkdirSync(readOnlySite, { recursive: true })
@@ -355,7 +441,7 @@ try {
   assert.ok(latestLogText.includes('HELLO_OUT') && latestLogText.includes('HELLO_ERR'))
   assert.ok(latestLogText.includes('status=failed') && latestLogText.includes('recorded-failure'))
 
-  // 子进程输出中途删掉日志目录：日志器必须自动重建或安全降级，绝不崩进程
+  // 子进程输出中途删掉日志目录：日志器必须自动重建，绝不崩进程
   const resilientLogger = createCommandLogger({ siteRoot: logSite, command: 'resilient', enabled: true })
   fs.rmSync(logDir, { recursive: true, force: true })
   const resAfterRm = await runSubprocessLogged(
@@ -367,7 +453,79 @@ try {
   assert.ok(resAfterRm.stdout.includes('SURVIVED'))
   resilientLogger.close({ ok: true })
 
-  // 9. BuildGraphCache：真实缓存失效、大小写键区分、版本号变化重建、畸形字段防假命中/防崩溃、prune 清理、只读零写盘、hashFileContent
+  // 永久写盘失败降级分支：即使建目录后追加日志仍抛 ENOSPC，也只能降级向 stderr 告警且绝不抛错崩主命令
+  const degradeLogger = createCommandLogger({ siteRoot: logSite, command: 'degrade', enabled: true })
+  const origAppendFileSync = fs.appendFileSync
+  const origStderrWrite = process.stderr.write
+  const stderrChunks = []
+  fs.appendFileSync = () => {
+    const err = new Error('simulated permanent ENOSPC')
+    err.code = 'ENOSPC'
+    throw err
+  }
+  process.stderr.write = (chunk) => {
+    stderrChunks.push(String(chunk))
+    return true
+  }
+  try {
+    degradeLogger.info('first line triggers permanent fallback')
+    degradeLogger.warn('second line skipped silently after writeDisabled')
+    degradeLogger.close({ ok: true })
+  } finally {
+    fs.appendFileSync = origAppendFileSync
+    process.stderr.write = origStderrWrite
+  }
+  assert.equal(stderrChunks.length, 1, '永久写盘失败后应只输出一次降级告警并进入 writeDisabled 状态')
+  assert.ok(stderrChunks[0].includes('simulated permanent ENOSPC'))
+
+  // 启动建目录失败（ENOSPC）与 pruneOldLogs 读目录权限失败（EACCES）：均须降级不崩主命令
+  const origMkdirSync = fs.mkdirSync
+  const origReaddirSync = fs.readdirSync
+  const initStderrChunks = []
+  fs.mkdirSync = (dir, opts) => {
+    if (String(dir).includes('mkdir-fail-site')) {
+      const err = new Error('simulated mkdir ENOSPC')
+      err.code = 'ENOSPC'
+      throw err
+    }
+    return origMkdirSync(dir, opts)
+  }
+  process.stderr.write = (chunk) => {
+    initStderrChunks.push(String(chunk))
+    return true
+  }
+  let degradedInitLogger
+  try {
+    degradedInitLogger = createCommandLogger({ siteRoot: path.join(sandbox, 'mkdir-fail-site'), command: 'init-fail', enabled: true })
+    degradedInitLogger.info('should not throw')
+    degradedInitLogger.close({ ok: true })
+  } finally {
+    fs.mkdirSync = origMkdirSync
+    process.stderr.write = origStderrWrite
+  }
+  assert.equal(degradedInitLogger.logFile, null, '建目录失败降级后 logFile 应为 null')
+  assert.equal(initStderrChunks.length, 1, '建目录失败应向 stderr 输出一次降级告警')
+  assert.ok(initStderrChunks[0].includes('simulated mkdir ENOSPC'))
+
+  fs.readdirSync = (dir, opts) => {
+    if (path.resolve(String(dir)) === path.resolve(logDir)) {
+      const err = new Error('simulated readdir EACCES')
+      err.code = 'EACCES'
+      throw err
+    }
+    return origReaddirSync(dir, opts)
+  }
+  try {
+    assert.equal(pruneOldLogs(logDir, 1), 0, 'pruneOldLogs 遇 readdirSync 权限异常时必须安全返回 0 而不抛错')
+  } finally {
+    fs.readdirSync = origReaddirSync
+  }
+
+  // ============================================================================
+  // 9. BuildGraphCache 持久化增量编译缓存
+  // 保障功能：真实缓存失效、保留依赖键大小写、版本号升级重建、畸形项防假命中/防崩溃、prune 清理、只读模式零写盘与 hashFileContent。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
   assert.equal(hashFileContent(path.join(sandbox, 'not-exists.md')), 'missing')
   assert.match(hashFileContent(existingFile), /^[a-f0-9]{20}$/)
 

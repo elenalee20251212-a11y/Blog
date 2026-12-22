@@ -1,7 +1,7 @@
 /**
  * @fileoverview 分类树同步规划、应用与多步撤销（`node blog.mjs u` 与 `node blog.mjs undo [数字]` 的核心实现）。
  *
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * 本模块位于依赖图第 3 层（仅调用第 1 层 `fs-safe.mjs`/`markdown-scan.mjs` 与第 2 层 `model.mjs`/`rewrite.mjs`，
  * 不横向依赖同层其他模块），作为固定边界的黑盒模块对外只暴露以下 2 个固定接口：
@@ -15,36 +15,43 @@
  *
  * 本模块保障的全部核心功能：
  * - 统一多步变更求值模型（无论由工具改树还是作者先手改树再写多步 `changes`，均按顺序求值并校验最终路径存在）；
- * - 改名或移动父级分类时按原父路径 `sourceParentPath` 与 `sourcePath` 严格保留同级与下级子分类原有顺序；
- * - 顺序模拟分类目录操作，正确支持腾出名称再复用（`s2->s3; s1->s2`）、多步互换、`rename+merge`、`rename+remove` 及 Linux 大小写主文件改名；
- * - 删除分类前按全部原始被删路径拦截正文链接与双括号引用；拦住未写 `changes` 擅改树路径；清理空/占位旧目录并保护非空旧目录；
+ * - 改名或移动父级与子级分类时，严格保持同级与下级子分类原有的先后顺序；
+ * - 顺序推演并校验实际落盘目录状态，正确支持先改走旧名或删掉占位目录后再由另一分类复用该名称、多步互换、
+ *   `rename+merge`、`rename+remove` 及 Linux 大小写主文件改名，同时防止合并后原地保留的非空目录与后续改名撞名；
+ * - 删除分类前按全部原始被删路径拦截站内网址、普通相对路径 Markdown 链接、嵌套图片链接与双括号引用；
+ *   拦住未写 `changes` 擅改树路径；清理空/占位旧目录并保护非空旧目录；
  * - 分类无变动时零写盘、完整保留 `category-tree.yml` 中的作者注释与 CRLF/LF 换行符；
- * - 多步撤销历史损坏时落盘前即报明确文件名错误，历史写入与占位目录删除均受完整失败回滚保护，无静默空 `catch {}`。
+ * - 多步撤销历史损坏时落盘前即报明确文件名错误，历史写入与占位目录删除均受严格逆序回滚保护，无静默空 `catch {}`。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
- * - `category-tree.yml` 序列化头注释、多步顺序路径求值器与内部完整执行计划结构；
- * - 顺序虚拟目录状态机、占位目录内容判定与 base64 内存快照、待删目录自动排除出正文改写；
- * - 多步撤销虚拟目录映射（跟踪真实磁盘目录名与真实主文件名）以及 `.cache/taxonomy-undo-history.json`（兼容旧单步文件迁移）。
+ * - `category-tree.yml` 序列化头注释、多步顺序路径求值器、节点原父路径（`sourceParentPath`/`sourcePath`）排序映射与内部完整执行计划结构；
+ * - 顺序虚拟目录状态机、物理落盘顺序校验、占位目录内容判定与 base64 内存快照、待删目录自动排除出正文改写；
+ * - 多步撤销虚拟目录映射（跟踪真实磁盘目录名、真实主文件名与被删占位目录内容回填）以及 `.cache/taxonomy-undo-history.json`（兼容旧单步文件迁移）。
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import {
   FileTransaction,
+  decodeLocalPath,
   detectEol,
+  findCaseInsensitiveEntry,
+  foldKey,
+  foldPath,
+  isPathInside,
   normalizeEol,
+  posixPath,
+  splitRouteSegments,
+  stripBasePath,
+  walkFiles,
   withWriteLock
 } from './fs-safe.mjs'
-import { findMarkdownLinks } from './markdown-scan.mjs'
+import { collectAllMarkdownLinks } from './markdown-scan.mjs'
 import {
   categoryRoute,
   flattenCategoryTree,
-  foldKey,
-  foldPath,
   loadSiteModel,
-  posixPath,
-  validateCategoryId,
-  walkFiles
+  validateCategoryId
 } from './model.mjs'
 import {
   findWikilinks,
@@ -54,10 +61,10 @@ import {
 } from './rewrite.mjs'
 
 // ============================================================================
-// 1. 模块内部常量、跨平台目录检索、占位内容判定与 YAML 序列化辅助
-// 保障功能：跨 Windows/Linux 大小写目录项查找、严格区分占位与作者手写分类目录（避免水平线 `---` 误删）、
-// 占位目录内存快照与恢复、保留原文件换行符的分类树序列化。
-// 最后修改：第 108 轮对话（2026-12-18 04:05）
+// 1. 模块内部常量、占位内容判定与 YAML 序列化辅助
+// 保障功能：复用第 1 层 `fs-safe.mjs` 跨平台目录项查找与路径解码，严格区分占位与作者手写分类目录
+// （避免水平线 `---` 误删）、占位目录内存快照与恢复、保留原文件换行符的分类树序列化。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 const UNDO_HISTORY_FILE = 'taxonomy-undo-history.json'
@@ -65,6 +72,7 @@ const LEGACY_UNDO_FILE = 'last-taxonomy-undo.json'
 const MAX_UNDO_STEPS = 10
 const TREE_HEADER = '# 三级分类树。数组中的先后顺序就是网页中的分类顺序。\n# 修改结构后，执行 node blog.mjs u。\n\n'
 const FRONTMATTER_BLOCK_RE = /^(?:---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)|---\r?\n---(?:\r?\n|$))/
+const EXTERNAL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i
 
 /**
  * 内部辅助：序列化 `category-tree.yml` 并统一到目标换行符风格。
@@ -72,21 +80,6 @@ const FRONTMATTER_BLOCK_RE = /^(?:---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)|---\r?\n--
  */
 function serializeCategoryTree(tree, changes = [], eol = '\n') {
   return normalizeEol(TREE_HEADER + YAML.stringify({ changes, tree }, { lineWidth: 0 }), eol)
-}
-
-/**
- * 内部辅助：在父目录中查找与指定名称忽略大小写重名的磁盘条目（跨 Windows/Linux 一致）。
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
- */
-function findCaseInsensitiveEntry(parentDir, name) {
-  if (!fs.existsSync(parentDir)) return null
-  const folded = foldKey(name)
-  for (const entry of fs.readdirSync(parentDir)) {
-    if (foldKey(entry) === folded) {
-      return { name: entry, fullPath: path.join(parentDir, entry) }
-    }
-  }
-  return null
 }
 
 /**
@@ -140,24 +133,12 @@ function restoreCategoryDirSnapshot(dirPath, files = []) {
   }
 }
 
-/**
- * 内部辅助：安全 URL 解码（畸形百分号序列原样返回）。
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
- */
-function safeDecodeUri(value) {
-  try {
-    return decodeURI(value)
-  } catch {
-    return value
-  }
-}
-
 // ============================================================================
-// 2. 统一多步变更求值模型与保序树重建
+// 2. 统一多步变更求值模型与按原有先后顺序重建分类树
 // 保障功能：消除旧版 `inTree` 双分支割裂，无论由工具改树还是先手改树再写多步 `changes`，
-// 均按同一顺序变换链算出路径最终去向并校验结果存在性；父级分类改名或移动后，按父节点原路径 `sourcePath`
-// 严格保留下级全部子分类的原有先后顺序。
-// 最后修改：第 108 轮对话（2026-12-18 04:05）
+// 均按同一顺序变换链算出路径最终去向并校验结果存在性；父级与子级分类改名或移动后，
+// 严格保持同级与下级全部子分类原有的先后顺序。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -438,11 +419,13 @@ function ensureTreePath(tree, categoryPath) {
 // ============================================================================
 // 3. 顺序虚拟分类目录推演、引用拦截与完整分类同步规划
 // 保障功能：
-// - 按全部原始被删分类路径（含先改名/移动再删除的原始路径与子路径）扫描全站正文拦截引用；
-// - 用顺序虚拟目录状态机精确处理“腾出名称再复用（s2->s3; s1->s2）”“互换”“rename+merge”“rename+remove”与 Linux 大小写主文件；
+// - 按全部原始被删分类路径（含先改名/移动再删除的原始路径与子路径）扫描全站正文，拦截站内网址（含 `+`/`&`/`#`）、
+//   普通相对路径 Markdown 链接、嵌套图片链接与双括号引用；
+// - 用顺序虚拟目录状态机与物理落盘顺序预演校验，精确处理先改走旧名或删占位再复用、三步互换、`rename+merge`、
+//   `rename+remove` 及 Linux 大小写主文件，同时拦住非空合并保留目录被后续改名撞名；
 // - 待删除的占位分类目录自动排除出正文改写集合，杜绝写入后即删导致 undo 冲突；
 // - 拦截未写 `changes` 擅改树路径；无实际改动绝不改写 `category-tree.yml`。
-// 最后修改：第 108 轮对话（2026-12-18 04:05）
+// 最后修改：第 112 轮对话（2026-12-21 07:45）
 // ============================================================================
 
 /**
@@ -464,37 +447,53 @@ function collectAllRemovedCategoryPaths(modelCategories, simulation) {
 }
 
 /**
- * 内部辅助：检查全站正文是否仍存在指向即将被删除分类的网址链接或双括号引用（排除被删分类自身目录）。
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
+ * 内部辅助：检查全站正文是否仍存在指向即将被删除分类的站内网址（含 `+`/`&`/`#`）、普通相对路径 Markdown 链接、
+ * 嵌套图片链接或双括号引用（自动排除被删分类自身目录内的文件）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
  */
 function assertRemovedCategoriesNotReferenced(paths, removedEntries, allMdFiles, basePath) {
-  if (!removedEntries.length) return
-  const normalizedBase = basePath && basePath !== '/' ? String(basePath).replace(/\/+$/, '') : ''
+  if (!removedEntries.length) {
+    return
+  }
+  const effectiveBase = basePath || '/'
   const removedRoutes = removedEntries.map((item) => ({
     ...item,
-    routeNoSlash: safeDecodeUri(categoryRoute(item.path)).replace(/\/+$/, ''),
+    routeSegs: splitRouteSegments(categoryRoute(item.path)),
     dirAbs: path.join(paths.categoryRoot, item.id)
   }))
 
   const references = []
   for (const file of allMdFiles) {
-    const insideRemovedSelf = removedRoutes.some((r) => foldPath(file).startsWith(`${foldPath(r.dirAbs)}${path.sep}`))
-    if (insideRemovedSelf) continue
+    const insideRemovedSelf = removedRoutes.some((r) => isPathInside(r.dirAbs, file))
+    if (insideRemovedSelf) {
+      continue
+    }
 
     const raw = fs.readFileSync(file, 'utf8')
     const relFile = posixPath(path.relative(paths.siteRoot, file))
 
-    for (const link of findMarkdownLinks(raw)) {
+    for (const link of collectAllMarkdownLinks(raw)) {
       const target = link.target.split(/[?#]/)[0].trim()
-      if (!target.startsWith('/')) continue
-      let stripped = target
-      if (normalizedBase && (stripped === normalizedBase || stripped.startsWith(`${normalizedBase}/`))) {
-        stripped = stripped.slice(normalizedBase.length) || '/'
+      if (!target || EXTERNAL_SCHEME_RE.test(target)) {
+        continue
       }
-      const decodedNoSlash = safeDecodeUri(stripped).replace(/\/+$/, '')
-      for (const removed of removedRoutes) {
-        if (decodedNoSlash === removed.routeNoSlash || decodedNoSlash.startsWith(`${removed.routeNoSlash}/`)) {
-          references.push(`${relFile} 引用了将被删除的分类 ${removed.path}（${link.target}）`)
+      if (target.startsWith('/')) {
+        const stripped = stripBasePath(target, effectiveBase)
+        const linkSegs = splitRouteSegments(stripped)
+        for (const removed of removedRoutes) {
+          if (
+            linkSegs.length >= removed.routeSegs.length
+            && removed.routeSegs.every((seg, idx) => linkSegs[idx] === seg)
+          ) {
+            references.push(`${relFile} 引用了将被删除的分类 ${removed.path}（${link.target}）`)
+          }
+        }
+      } else {
+        const resolved = path.resolve(path.dirname(file), decodeLocalPath(target))
+        for (const removed of removedRoutes) {
+          if (isPathInside(removed.dirAbs, resolved)) {
+            references.push(`${relFile} 的相对链接指向将被删除的分类目录 ${removed.id}（${link.target}）`)
+          }
         }
       }
     }
@@ -503,7 +502,7 @@ function assertRemovedCategoriesNotReferenced(paths, removedEntries, allMdFiles,
       if (!wiki.target) continue
       const resolved = resolveWikilinkPath(wiki.target, file, paths.siteRoot)
       for (const removed of removedRoutes) {
-        if (foldPath(resolved).startsWith(`${foldPath(removed.dirAbs)}${path.sep}`)) {
+        if (isPathInside(removed.dirAbs, resolved)) {
           references.push(`${relFile} 的双括号引用指向将被删除的分类目录 ${removed.id}（[[${wiki.content}]]）`)
         }
       }
@@ -518,9 +517,53 @@ function assertRemovedCategoriesNotReferenced(paths, removedEntries, allMdFiles,
 }
 
 /**
+ * 内部辅助：按真实落盘顺序（先删占位目录，再按序执行目录改名，非空合并保留目录留在原磁盘目录）
+ * 预演校验每一步目录操作，确保 `dryRun` 与实际写盘结果完全一致、绝不在落盘中途撞目录。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
+ */
+function verifyPhysicalDirectoryPlan(allOrigStates, categoryDirRenames) {
+  const diskSlots = new Map() // foldedDiskId -> { origId, currentDiskId, status }
+  for (const state of allOrigStates) {
+    if (state.status === 'removed') {
+      continue
+    }
+    diskSlots.set(foldKey(state.origId), {
+      origId: state.origId,
+      currentDiskId: state.origId,
+      status: state.status
+    })
+  }
+
+  for (const step of categoryDirRenames) {
+    const fromKey = foldKey(step.fromId)
+    const toKey = foldKey(step.toId)
+    const moving = diskSlots.get(fromKey)
+    if (!moving) {
+      throw new Error(`规划校验失败：待改名分类目录不存在（${step.fromId} -> ${step.toId}）。`)
+    }
+    if (toKey !== fromKey && diskSlots.has(toKey)) {
+      const occupier = diskSlots.get(toKey)
+      if (occupier.status === 'preserved') {
+        throw new Error(
+          `分类目录 content/categories/${occupier.origId}/ 因含手写正文在合并时被保留在原处，`
+          + `不能在同一批变更中将 ${step.fromId} 改名复用 ${step.toId}；请先移走该旧目录或分两步执行。`
+        )
+      }
+      throw new Error(
+        `分类目录改名目标已存在（或仅大小写不同）：${step.fromId} -> ${step.toId}（已有 ${occupier.currentDiskId}）`
+      )
+    }
+    diskSlots.delete(fromKey)
+    moving.currentDiskId = step.toId
+    diskSlots.set(toKey, moving)
+  }
+}
+
+/**
  * 内部辅助：按 `operations` 顺序在虚拟目录状态机上推演所有分类介绍目录的改名、清理与保留，
- * 原生支持腾出名称复用（`s2->s3; s1->s2`）、多步互换、`rename+merge`、`rename+remove` 及 Linux 大小写主文件。
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
+ * 并用真实落盘顺序预演校验每一步目录占用，确保先改走旧名或删占位再复用、多步互换、
+ * `rename+merge`、`rename+remove` 及非空合并保留目录撞名拦截均与真实磁盘执行完全一致。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
  */
 function simulateCategoryDirectories(paths, operations) {
   const virtualDirs = new Map() // foldedCurrentId -> state
@@ -528,7 +571,9 @@ function simulateCategoryDirectories(paths, operations) {
 
   if (fs.existsSync(paths.categoryRoot)) {
     for (const entry of fs.readdirSync(paths.categoryRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue
+      if (!entry.isDirectory()) {
+        continue
+      }
       const origDir = path.join(paths.categoryRoot, entry.name)
       const mainEntry = findCaseInsensitiveEntry(origDir, `${entry.name}.md`)
       const state = {
@@ -554,19 +599,31 @@ function simulateCategoryDirectories(paths, operations) {
       const fromKey = foldKey(op.fromId)
       const toKey = foldKey(op.toId)
       const state = virtualDirs.get(fromKey)
-      if (!state) continue
+      if (!state || state.status !== 'active') {
+        continue
+      }
 
       const existingTarget = virtualDirs.get(toKey)
       if (existingTarget && existingTarget !== state) {
+        if (existingTarget.status === 'preserved') {
+          throw new Error(
+            `分类目录 content/categories/${existingTarget.origId}/ 因含手写正文在合并时被保留在原处，`
+            + `不能在同一批变更中将 ${op.fromId} 改名复用 ${op.toId}；请先移走该旧目录或分两步执行。`
+          )
+        }
         throw new Error(
           `分类目录改名目标已存在（或仅大小写不同）：${op.fromId} -> ${op.toId}（已有 ${existingTarget.currentId}）`
         )
       }
       // 核对目录内是否存在与目标主文件名同名（或仅大小写不同）的其他辅助文件
       const innerConflict = state.files.find((f) => {
-        if (path.dirname(f) !== state.origDir) return false
+        if (path.dirname(f) !== state.origDir) {
+          return false
+        }
         const base = path.basename(f)
-        if (state.origMainName && base === state.origMainName) return false
+        if (state.origMainName && base === state.origMainName) {
+          return false
+        }
         return foldKey(base) === foldKey(`${op.toId}.md`)
       })
       if (innerConflict) {
@@ -586,15 +643,24 @@ function simulateCategoryDirectories(paths, operations) {
     if (op.kind === 'merge') {
       const fromKey = foldKey(op.fromId)
       const state = virtualDirs.get(fromKey)
-      if (!state) continue
-      virtualDirs.delete(fromKey)
+      if (!state || state.status !== 'active') {
+        continue
+      }
       if (isPlaceholderCategoryDir(state.origDir, state.origId)) {
+        virtualDirs.delete(fromKey)
         state.status = 'removed'
       } else {
-        // 合并目标可能在后续步骤中又被改名，推演其最终分类 ID 供提示使用
+        // 合并目标可能在后续步骤中又被改名，推演其最终分类 ID 供提示使用；
+        // 非空目录保留在 origDir，不释放其真实磁盘位置（若先改过名，原位置由 verifyPhysicalDirectoryPlan 一并兜底校验）
         const finalInto = evaluateCategoryPath(op.into, operations.slice(opIdx + 1))
         state.status = 'preserved'
         state.preservedIntoId = finalInto.path.split('/').at(-1) || op.intoId
+        virtualDirs.delete(fromKey)
+        const origKey = foldKey(state.origId)
+        if (!virtualDirs.has(origKey)) {
+          state.currentId = state.origId
+          virtualDirs.set(origKey, state)
+        }
       }
       continue
     }
@@ -603,7 +669,9 @@ function simulateCategoryDirectories(paths, operations) {
       for (const id of op.removedSubtreeIds) {
         const key = foldKey(id)
         const state = virtualDirs.get(key)
-        if (!state) continue
+        if (!state || state.status !== 'active') {
+          continue
+        }
         if (!isPlaceholderCategoryDir(state.origDir, state.origId)) {
           throw new Error(
             `分类 ${op.category} 的介绍目录 content/categories/${state.origId}/ 中仍有手写正文或附件，`
@@ -619,7 +687,9 @@ function simulateCategoryDirectories(paths, operations) {
   // 仅对最终仍为 active 的目录执行改名步骤（已 removed 或 preserved 的目录不执行无意义的中间改名）
   const categoryDirRenames = []
   for (const step of rawRenameSteps) {
-    if (step.state.status !== 'active') continue
+    if (step.state.status !== 'active') {
+      continue
+    }
     categoryDirRenames.push({
       fromId: step.fromId,
       toId: step.toId,
@@ -627,6 +697,9 @@ function simulateCategoryDirectories(paths, operations) {
       origId: step.state.origId
     })
   }
+
+  // 按真实物理落盘顺序（先删占位目录，再依次改名，非空保留目录占住原位）做最终一致性核验
+  verifyPhysicalDirectoryPlan(allOrigStates, categoryDirRenames)
 
   const movedFiles = new Map()
   const removedCategoryDirs = []
@@ -846,10 +919,10 @@ function planTaxonomyUpdate(model) {
 // 4. 多步撤销历史读写、应用更新与多步 `undo [数字]` 执行（全流程受写锁与失败回滚保护）
 // 保障功能：
 // - 撤销历史读写先做 JSON 合法性与结构校验（损坏明确报缓存文件名，且在落盘前检查）；
-// - 历史栈写盘纳入同一 `FileTransaction`，占位目录删除先记快照再删、回滚失败绝不静默吞错；
-// - 多步 `undo [数字]` 虚拟跟踪真实磁盘目录名与实际主文件名，完整支持 3+ 步连续改名与改名再改回原名；
+// - 严格按“先清理占位目录 → 再改名 → 再写正文与历史栈”落盘，失败时按严格逆序先回滚事务再恢复占位目录快照且不静默吞错；
+// - 多步 `undo [数字]` 虚拟跟踪真实磁盘目录名、实际主文件名并回填被删占位目录快照内容，完整支持 3+ 步连续改名、改名再改回原名以及“先改写后删除占位目录”的多步撤销；
 // - 对外只暴露精简摘要返回值，绝不泄漏内部原文与 base64 快照。
-// 最后修改：第 108 轮对话（2026-12-18 04:05）
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -904,10 +977,11 @@ function writeUndoStackInTx(tx, paths, stack) {
 /**
  * 统一同步分类树改动与文章归属的公开入口。
  *
- * 契约说明：
+ * 行为说明：
  * - `dryRun: true` 时严格只读，不获取写锁、不写磁盘，仅返回 `{ changed, summary }`；
- * - `dryRun: false` 时在排他写锁与失败回滚保护下应用全部改动并压入撤销历史栈（最多保留 10 步），返回 `{ changed, summary }`。
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
+ * - `dryRun: false` 时在排他写锁与严格逆序回滚保护下应用全部改动（先清理占位旧目录，再执行目录改名与正文/配置写入）
+ *   并压入撤销历史栈（最多保留 10 步），返回 `{ changed, summary }`。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * @param {ReturnType<import('./model.mjs').createSitePaths>} paths 站点路径集合。
  * @param {{ dryRun?: boolean }} [options] 为 true 时仅规划不写盘。
@@ -968,6 +1042,15 @@ export function applyTaxonomyUpdate(paths, { dryRun = false } = {}) {
     const tx = new FileTransaction()
     const deletedDirSnapshots = []
     try {
+      // 阶段 A：先记快照再删除待清理占位目录（为同批中“先删占位再改名复用该名称”腾出目标目录位置）
+      for (const removedDir of plan.removedCategoryDirs) {
+        if (fs.existsSync(removedDir.dir)) {
+          deletedDirSnapshots.push(removedDir)
+          fs.rmSync(removedDir.dir, { recursive: true, force: true })
+        }
+      }
+
+      // 阶段 B：再按序执行目录改名与主文件改名
       for (const item of plan.categoryDirRenames) {
         const curDirEntry = findCaseInsensitiveEntry(paths.categoryRoot, item.fromId)
         if (!curDirEntry) continue
@@ -980,6 +1063,7 @@ export function applyTaxonomyUpdate(paths, { dryRun = false } = {}) {
         }
       }
 
+      // 阶段 C：写入全部改动的正文、site.yml、category-tree.yml 与撤销历史栈
       for (const write of plan.fileWrites) {
         tx.writeFile(write.file, write.afterRaw, 'utf8')
       }
@@ -992,28 +1076,28 @@ export function applyTaxonomyUpdate(paths, { dryRun = false } = {}) {
         tx.writeFile(paths.treeConfigPath, plan.nextTreeText, 'utf8')
       }
 
-      // 先登记快照再删除占位目录，确保即使 rmSync 删到一半出错也能把目录完整恢复
-      for (const removedDir of plan.removedCategoryDirs) {
-        if (fs.existsSync(removedDir.dir)) {
-          deletedDirSnapshots.push(removedDir)
-          fs.rmSync(removedDir.dir, { recursive: true, force: true })
-        }
-      }
-
       writeUndoStackInTx(tx, paths, [...existingStack, undoRecord])
     } catch (error) {
       const rollbackErrors = []
+      // 严格按相反顺序回滚：先撤回阶段 C & B（恢复文件并把已改名目录移回原位），再恢复阶段 A 删除的占位目录；
+      // Why: 若 tx.rollback() 未能把已改名到该位置的目录移回原处，绝不能用占位快照覆盖现有目录，防止破坏作者手写正文。
+      try {
+        tx.rollback()
+      } catch (txErr) {
+        rollbackErrors.push(txErr?.message || String(txErr))
+      }
       for (const snap of deletedDirSnapshots.reverse()) {
+        if (fs.existsSync(snap.dir)) {
+          rollbackErrors.push(
+            `占位目录 ${snap.id} 未恢复：原位置 ${snap.dir} 当前仍被占用，为避免覆盖现有正文已跳过恢复（请手动检查或使用 Git 恢复）`
+          )
+          continue
+        }
         try {
           restoreCategoryDirSnapshot(snap.dir, snap.files)
         } catch (restoreErr) {
           rollbackErrors.push(`恢复占位目录 ${snap.id} 失败（${restoreErr?.message || String(restoreErr)}）`)
         }
-      }
-      try {
-        tx.rollback()
-      } catch (txErr) {
-        rollbackErrors.push(txErr?.message || String(txErr))
       }
       if (rollbackErrors.length) {
         throw new Error(
@@ -1058,9 +1142,10 @@ function parseTreeSignature(yamlText) {
 /**
  * 内部辅助：在触碰磁盘前全量虚拟推演待连续撤销的 `recordsNewestFirst`，核对配置、正文文件与分类目录冲突。
  * Why: 每个虚拟目录状态持续记住它当前在磁盘上的真实目录名（`diskDirName`）和真实主文件名（`diskMainName`），
- * 因此无论是 3 步以上连续改名（`s1->s1a->s1b->s1c` 后 `undo 3`）还是改名后改回原名（`s1->s1a->s1` 后 `undo 2`），
- * 都能准确映射到磁盘真实文件而不产生误判冲突。
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
+ * 并在模拟还原已删除占位目录时同步将快照内容回填进 `simFiles` 并清理旧目录别名，
+ * 因此无论是 3 步以上连续改名（`s1->s1a->s1b->s1c` 后 `undo 3`）、改名后改回原名（`s1->s1a->s1` 后 `undo 2`），
+ * 还是“第 1 步改写占位目录、第 2 步删除占位目录”后执行 `undo 2`，都能准确校验而不误报冲突。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
  */
 function checkMultiStepUndoConflicts(paths, recordsNewestFirst) {
   const conflicts = []
@@ -1107,6 +1192,12 @@ function checkMultiStepUndoConflicts(paths, recordsNewestFirst) {
         const suffix = key.slice(toDirRel.length)
         simFiles.delete(key)
         simFiles.set(`${fromDirRel}${suffix}`, val)
+      }
+    }
+
+    for (const aliasKey of [...diskAlias.keys()]) {
+      if (aliasKey.startsWith(`${toDirRel}/`)) {
+        diskAlias.delete(aliasKey)
       }
     }
 
@@ -1192,6 +1283,17 @@ function checkMultiStepUndoConflicts(paths, recordsNewestFirst) {
         conflicts.push(`content/categories/${removed.id}/ 已被新建目录占用${stepLabel}`)
       } else {
         simCatDirs.set(key, { diskDirName: null, diskMainName: null })
+        const restoredDirPrefix = `${catRelPrefix}/${removed.id}/`
+        for (const aliasKey of [...diskAlias.keys()]) {
+          if (aliasKey.startsWith(restoredDirPrefix)) {
+            diskAlias.delete(aliasKey)
+          }
+        }
+        // 将快照里的占位目录文件内容回填进虚拟文件表，确保前序步骤若曾改写过该目录内文件能正常通过核对
+        for (const f of removed.files ?? []) {
+          const relFile = `${restoredDirPrefix}${f.relPath}`
+          simFiles.set(relFile, Buffer.from(f.contentBase64, 'base64').toString('utf8'))
+        }
       }
     }
   }

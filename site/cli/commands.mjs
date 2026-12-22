@@ -1,7 +1,7 @@
 /**
  * @fileoverview 博客命令行统一入口与命令登记表（驱动命令路由、简称映射、帮助文案、写锁与运行日志编排）。
  *
- * 最后修改：第 108 轮对话（2026-12-18 04:05）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * 本模块位于依赖图第 4 层（最外层命令编排），作为固定边界的黑盒模块对外只暴露唯一接口 `runCli`：
  * - 所有写入型命令统一在 `withWriteLockAsync` 排他写锁保护下执行，防止多终端并发改坏文件；
@@ -45,10 +45,46 @@ import { runDeploy } from './deploy.mjs'
 
 // ============================================================================
 // 1. 内部命令行参数与格式化辅助
-// 保障功能：精确识别 deploy --dry-run 标志（不被 `-m --dry-run` 误导）、终端参数引号格式化、
-// 命令查找、无参校验、帮助文本生成与文章列表打印。
-// 最后修改：第 107 轮对话（2026-12-18 03:06）
+// 保障功能：精确识别 deploy --dry-run 标志（不被 `-m --dry-run` 误导）、按单条命令声明的带值选项识别 `--help`/`-h`（不被 `-m "-h"` 或 `-- -h` 误导）、
+// 统一解析 `find`/`list` 的 `--` 与 `--drafts` 参数、终端参数引号格式化、命令查找、无参校验、帮助文本生成、文章列表打印与分类同步结果统一汇报。
+// 最后修改：第 112 轮对话（2026-12-21 07:45）
 // ============================================================================
+
+/**
+ * 内部辅助：按单条命令实际声明的 `valueOptions` 判断参数列表是否请求了帮助（跳过该命令带值选项后的参数值，
+ * 并在遇到 `--` 分隔符后停止将后续参数当作开关）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ */
+function hasHelpFlag(cmd, rest) {
+  const valueOptions = new Set(cmd.valueOptions ?? [])
+  for (let i = 0; i < rest.length; i += 1) {
+    const arg = rest[i]
+    if (arg === '--') {
+      break
+    }
+    if (valueOptions.has(arg)) {
+      i += 1
+      continue
+    }
+    if (arg === '--help' || arg === '-h') {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * 内部辅助：统一解析 `find` 与 `list` 命令的参数（正确处理 `--` 字面量分隔符与 `--drafts` 开关）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ */
+function parseSearchArgs(rest) {
+  const sepIdx = rest.indexOf('--')
+  const optionPart = sepIdx >= 0 ? rest.slice(0, sepIdx) : rest
+  const literalPart = sepIdx >= 0 ? rest.slice(sepIdx + 1) : []
+  const draftsOnly = optionPart.includes('--drafts')
+  const keyword = [...optionPart.filter((arg) => arg !== '--drafts'), ...literalPart].join(' ').trim()
+  return { keyword, draftsOnly }
+}
 
 /**
  * 内部辅助：解析 `deploy` 参数列表，判断是否存在真正的 `--dry-run` 开关（跳过 `-m`/`--message` 的值参数）。
@@ -193,10 +229,11 @@ function reportTaxonomySyncResult({ changed, summary }, logger, { quietWhenUncha
 }
 
 // ============================================================================
-// 2. 唯一命令登记表（驱动路由、简称、帮助文案、写锁策略与日志开关）
+// 2. 唯一命令登记表（驱动路由、简称、帮助文案、带值选项、写锁策略与日志开关）
 // 保障功能：写锁与运行日志按命令读写属性统一声明，所有写入/服务命令均完整记录并在退出时关闭运行日志，
-// 纯只读命令严格零写盘；`new` 锁外探测真实预览端口；`update`/`generate` 汇报分类同步结果；`undo` 支持 `undo [数字]`。
-// 最后修改：第 108 轮对话（2026-12-18 04:05）
+// 纯只读命令严格零写盘；`deploy` 声明 `-m`/`--message` 带值选项；`find`/`list` 共用 `--` 参数解析；
+// `new` 锁外探测真实预览端口；`update`/`generate` 汇报分类同步结果；`undo` 支持 `undo [数字]`。
+// 最后修改：第 112 轮对话（2026-12-21 07:45）
 // ============================================================================
 
 const COMMANDS = [
@@ -265,6 +302,7 @@ const COMMANDS = [
     name: 'deploy',
     aliases: ['d'],
     group: '高频日常',
+    valueOptions: ['-m', '--message'],
     writeLock: (rest) => !isDeployDryRunInvocation(rest),
     log: (rest) => !isDeployDryRunInvocation(rest),
     summary: '更新分类、增量生成正式版并上传到 GitHub Pages',
@@ -334,13 +372,14 @@ const COMMANDS = [
     summary: '按标题、文件名、标签、分类或路径搜索文章',
     usage: 'node blog.mjs find <关键词>   （简称：node blog.mjs f <关键词>）',
     /**
-     * 只读按关键词搜索文章。
-     * 最后修改：第 107 轮对话（2026-12-18 03:06）
+     * 只读按关键词搜索文章（支持在 `--` 后传入以 `-` 开头的关键词，如 `find -- -h`）。
+     * 最后修改：第 112 轮对话（2026-12-21 07:45）
      */
     async run({ paths, rest }) {
-      const draftsOnly = rest.includes('--drafts')
-      const keyword = rest.filter((arg) => arg !== '--drafts').join(' ').trim()
-      if (!keyword && !draftsOnly) throw new Error('请填写要搜索的关键词。')
+      const { keyword, draftsOnly } = parseSearchArgs(rest)
+      if (!keyword && !draftsOnly) {
+        throw new Error('请填写要搜索的关键词。')
+      }
       printArticleList(paths, keyword, draftsOnly)
     }
   },
@@ -353,12 +392,11 @@ const COMMANDS = [
     summary: '按分类列出全部文章（加 --drafts 只列草稿）',
     usage: 'node blog.mjs list [关键词] [--drafts]   （简称：node blog.mjs ls ...）',
     /**
-     * 只读按分类列出全部或匹配文章。
-     * 最后修改：第 107 轮对话（2026-12-18 03:06）
+     * 只读按分类列出全部或匹配文章（与 `find` 共用 `--` 与 `--drafts` 参数解析）。
+     * 最后修改：第 112 轮对话（2026-12-21 07:45）
      */
     async run({ paths, rest }) {
-      const draftsOnly = rest.includes('--drafts')
-      const keyword = rest.filter((arg) => arg !== '--drafts').join(' ').trim()
+      const { keyword, draftsOnly } = parseSearchArgs(rest)
       printArticleList(paths, keyword, draftsOnly)
     }
   },
@@ -726,8 +764,8 @@ for (const cmd of COMMANDS) {
 // ============================================================================
 // 3. CLI 统一执行入口（写锁、日志生命周期与锁外后置回调编排）
 // 保障功能：按命令声明自动分配排他写锁与运行日志，失败时打印日志路径，
-// 常驻服务（keepLoggerOpen）保持日志打开直至退出，纯只读命令与帮助请求零写盘。
-// 最后修改：第 107 轮对话（2026-12-18 03:06）
+// 常驻服务（keepLoggerOpen）保持日志打开直至退出，纯只读命令与帮助请求零写盘，跳过带值选项后的 `-h`/`--help` 误判。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -742,8 +780,8 @@ function resolveCommandFlag(flag, rest) {
  * 博客命令行统一主入口：解析命令名、按读写属性分配排他写锁与运行日志、执行目标命令及可选锁外后置动作。
  *
  * 副作用说明：写入/构建/服务/部署命令会在 `<siteRoot>/.cache/logs/` 下写入运行日志（写入类命令同时持有排他写锁）；
- * 只读命令与 `--help` 不写盘、不创建 `.cache/logs/`。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
+ * 只读命令与 `--help` 不写盘、不创建 `.cache/logs/`；跳过带值选项（如 `deploy -m "-h"`）与 `--` 之后的帮助标志误判。
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
  *
  * @param {string[]} argv 命令行参数数组（不含 `node blog.mjs`）。
  * @param {{ siteRoot?: string }} [options] 可选站点根目录（测试沙盒用）。
@@ -763,7 +801,7 @@ export async function runCli(argv, { siteRoot } = {}) {
   if (!cmd) {
     throw new Error(`不认识命令 ${rawName}。运行 node blog.mjs help 查看全部命令。`)
   }
-  if (rest.includes('--help') || rest.includes('-h')) {
+  if (hasHelpFlag(cmd, rest)) {
     console.log(cmd.usage)
     return
   }

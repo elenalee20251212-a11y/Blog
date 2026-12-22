@@ -1,21 +1,22 @@
 /**
  * @fileoverview 站点路径约定、名称与网址编码规则、配置/分类树/文章数据模型加载及三级内容校验。
  *
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
- * 本模块位于依赖图第 2 层（仅依赖第 1 层 `markdown-scan.mjs` 与第三方 YAML/Frontmatter 解析库），
- * 作为固定边界的黑盒模块向上层提供以下 4 组共 20 个对外接口：
- * 1. 站点路径与跨平台路径工具：`createSitePaths`、`posixPath`、`foldKey`、`foldPath`、`isPathInside`、`walkFiles`；
+ * 本模块位于依赖图第 2 层（仅依赖第 1 层 `fs-safe.mjs`、`markdown-scan.mjs` 与第三方 YAML/Frontmatter 解析库），
+ * 作为固定边界的黑盒模块向上层提供以下 4 组对外接口：
+ * 1. 站点路径集合与第 1 层跨平台路径工具透传：`createSitePaths`（透传 `posixPath`、`foldKey`、`foldPath`、`isPathInside`、`walkFiles`）；
  * 2. 名称与分组目录校验：`validateArticleName`、`validateCategoryId`、`normalizeGroupPath`；
- * 3. 统一网址编码、解析与前缀处理：`articleRoute`、`categoryRoute`、`parseArticleRoute`、`parseCategoryRoute`、`stripBasePath`、`withBasePath`；
+ * 3. 统一网址编码、解析与前缀处理：`articleRoute`、`categoryRoute`、`parseArticleRoute`、`parseCategoryRoute`、`withBasePath`（透传 `stripBasePath`）；
  * 4. 公开范围判定、模型加载与三级错误校验：`isPublished`、`flattenCategoryTree`、`loadSiteModel`、`validateSiteConfig`、`validateSiteModel`。
  *
  * 本模块保障的全部核心功能：
  * - 统一以“文章文件夹含精确同名小写 `.md` 文件”识别文章，拦截根目录散落 `.md`/`.MD` 与目录/主文件名大小写不符；
  * - YAML 与 frontmatter 语法错误必带准确相对文件名；分类树（含循环引用检测）与站点配置一次汇总返回全部错误；
  * - 跨 Windows 与 Linux 完全一致的逐级磁盘真实文件名大小写核对（不依赖 `fs.existsSync` 短路，同时校验必须为普通文件且不越出 `content/`）；
- * - 严格执行三级错误分级：一级阻断（配置/YAML/重名/非法标识/已发布缺必填或排序冲突/本地资源大小写不符或越出 `content/`）、
- *   二级单篇警告（已发布文章或分类缺失本地资源、空三级系列）、三级草稿隔离（未写完草稿只出 `[草稿]` 警告，绝不阻断公开构建）；
+ * - 严格执行三级错误分级：一级阻断（配置/YAML/重名/非法标识/已发布缺必填或排序冲突/本地资源大小写不符）、
+ *   二级单篇警告（已发布文章或分类缺失本地资源、正文相对链接越出 `content/`、空三级系列）、
+ *   三级草稿隔离（未写完草稿只出 `[草稿]` 警告，绝不阻断公开构建）；
  * - 公开范围统一经由 `isPublished(article)` 判定；草稿不参与同系列 `order` 查重；全流程严格只读，零磁盘写入。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
@@ -28,13 +29,32 @@ import fs from 'node:fs'
 import path from 'node:path'
 import matter from 'gray-matter'
 import YAML from 'yaml'
-import { findMarkdownLinks, replaceMarkdownLinks, stripCodeAndMath } from './markdown-scan.mjs'
+import {
+  decodeLocalPath,
+  foldKey,
+  foldPath,
+  isPathInside,
+  posixPath,
+  splitRouteSegments,
+  stripBasePath,
+  walkFiles
+} from './fs-safe.mjs'
+import { collectAllMarkdownLinks, replaceMarkdownLinks, stripCodeAndMath } from './markdown-scan.mjs'
+
+export {
+  foldKey,
+  foldPath,
+  isPathInside,
+  posixPath,
+  stripBasePath,
+  walkFiles
+}
 
 // ============================================================================
-// 1. 模块内部常量、YAML 安全解析与跨平台路径/大小写核对工具
-// 保障功能：YAML 报错带准确文件名、跨 Windows/Linux 一致的磁盘真实文件名大小写与文件类型核对、
-// 正斜杠路径归一化、越界路径拦截（不误判 `..note.md`）与完整目录递归扫描（不跳过含 `[` 目录）。
-// 最后修改：第 106 轮对话（2026-12-18 02:46）
+// 1. 模块内部常量、YAML 安全解析与跨平台大小写核对工具
+// 保障功能：YAML 报错带准确文件名、跨 Windows/Linux 一致的磁盘真实文件名大小写与文件类型核对，
+// 复用第 1 层 `fs-safe.mjs` 的唯一路径工具提供站点路径集合。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 const DEFAULT_SITE_ROOT = path.resolve(import.meta.dirname, '..')
@@ -42,7 +62,6 @@ const WINDOWS_RESERVED_NAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)
 const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*\[\]\x00-\x1F]/
 const MARKDOWN_EXT_CI_RE = /\.md$/i
 const EXTERNAL_OR_ROOT_SCHEME_RE = /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i
-const COMMONMARK_PUNCT_ESCAPE_RE = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g
 
 /**
  * 内部辅助：统一将路径转为相对站点根目录的正斜杠字符串，供报错展示使用。
@@ -194,82 +213,6 @@ export function createSitePaths(siteRoot = DEFAULT_SITE_ROOT) {
   }
 }
 
-/**
- * 将路径中的所有反斜杠统一转换为正斜杠（在 Windows 与 Linux 上行为一致）。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- *
- * @param {string} value 路径字符串。
- * @returns {string} 正斜杠路径。
- */
-export function posixPath(value) {
-  return String(value ?? '').replace(/\\/g, '/')
-}
-
-/**
- * 返回与系统语言环境无关的小写归一化键，用于全站忽略大小写的唯一性判定。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- *
- * @param {string} value 原始标识。
- * @returns {string} 小写键。
- */
-export function foldKey(value) {
-  return String(value ?? '').toLocaleLowerCase('en-US')
-}
-
-/**
- * 将路径解析为绝对路径并统一折叠为小写键（用于跨大小写路径索引）。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- *
- * @param {string} value 文件或目录路径。
- * @returns {string} 归一化后的绝对路径键。
- */
-export function foldPath(value) {
-  return foldKey(path.resolve(value))
-}
-
-/**
- * 判断目标路径是否严格位于指定目录内部（或与该目录相同），用于拦截 `..` 路径越界；
- * 不会把目录内以 `..` 开头的合法文件名（如 `..note.md`）误判为越界。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- *
- * @param {string} directory 边界目录。
- * @param {string} target 待校验路径。
- * @returns {boolean} 在目录内返回 true，越界返回 false。
- */
-export function isPathInside(directory, target) {
-  const relative = path.relative(path.resolve(directory), path.resolve(target))
-  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
-}
-
-/**
- * 递归列出目录下的全部普通文件路径（按字典序排序），支持忽略指定目录名。
- * 不跳过名称含 `[` 的目录，避免漏复制作者附件子目录。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- *
- * @param {string} root 起始目录。
- * @param {{ ignoreDirs?: string[] }} [options] 忽略目录名列表。
- * @returns {string[]} 排序后的文件绝对路径列表。
- */
-export function walkFiles(root, { ignoreDirs = [] } = {}) {
-  const files = []
-  if (!fs.existsSync(root)) return files
-  const ignored = new Set(ignoreDirs)
-  const visit = (directory) => {
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      const full = path.join(directory, entry.name)
-      if (entry.isDirectory()) {
-        if (ignored.has(entry.name)) continue
-        visit(full)
-      } else if (entry.isFile()) {
-        files.push(full)
-      }
-    }
-  }
-  visit(root)
-  files.sort((a, b) => a.localeCompare(b))
-  return files
-}
-
 // ============================================================================
 // 2. 名称校验、统一网址编码解析与公开范围判定
 // 保障功能：允许文章名含大小写/中文/单空格同时拦截非法与保留名、统一文章与分类网址编解码、
@@ -386,23 +329,6 @@ export function categoryRoute(categoryPath) {
 }
 
 /**
- * 剥离网址开头的站点子路径前缀（如 `/Blog/`），同时正确处理不带末尾斜杠的精确匹配（如 `/Blog` -> `/`）。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- *
- * @param {string} urlPath 原始请求或链接路径。
- * @param {string} [basePath='/'] 站点子路径前缀。
- * @returns {string} 去掉前缀后的站内路径。
- */
-export function stripBasePath(urlPath, basePath = '/') {
-  const raw = String(urlPath ?? '')
-  const normalizedBase = basePath === '/' ? '' : String(basePath).replace(/\/+$/, '')
-  if (!normalizedBase) return raw
-  if (raw === normalizedBase) return '/'
-  if (raw.startsWith(`${normalizedBase}/`)) return raw.slice(normalizedBase.length)
-  return raw
-}
-
-/**
  * 为站内标准路由拼接站点部署前缀（如 `/` 或 `/Blog/`）。
  * 最后修改：第 106 轮对话（2026-12-18 02:46）
  *
@@ -436,8 +362,8 @@ export function parseArticleRoute(rawUrl, basePath = '/') {
 }
 
 /**
- * 从站内分类网址反解出分类路径（如 `'math/alg/s1'`）。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
+ * 从站内分类网址反解出分类路径（如 `'math/alg/s1'`），复用第 1 层 `splitRouteSegments` 保持逐段编解码完全一致。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * @param {string} rawUrl 网址。
  * @param {string} [basePath='/'] 站点子路径前缀。
@@ -446,14 +372,10 @@ export function parseArticleRoute(rawUrl, basePath = '/') {
 export function parseCategoryRoute(rawUrl, basePath = '/') {
   const clean = stripBasePath(String(rawUrl).split(/[?#]/)[0], basePath)
   const match = clean.match(/^\/categories\/(.+?)\/?$/)
-  if (!match) return null
-  return match[1].split('/').map((part) => {
-    try {
-      return decodeURIComponent(part)
-    } catch {
-      return part
-    }
-  }).join('/')
+  if (!match) {
+    return null
+  }
+  return splitRouteSegments(match[1]).join('/')
 }
 
 /**
@@ -988,45 +910,14 @@ export function loadSiteModel(paths = createSitePaths()) {
 
 // ============================================================================
 // 4. 三级错误分级校验
-// 保障功能：按轻重分三级拦截配置/命名/重名/大小写/越界阻断错误、报告单篇缺失资源警告，
-// 并彻底隔离未写完的草稿使其绝不阻断公开构建；同步递归检查嵌套图片链接与反斜杠转义路径。
-// 最后修改：第 106 轮对话（2026-12-18 02:46）
+// 保障功能：按轻重分三级拦截配置/命名/重名/本地资源大小写不一致阻断错误、报告单篇缺失或越出 content/ 的相对链接警告，
+// 并彻底隔离未写完的草稿使其绝不阻断公开构建；复用第 1 层 `collectAllMarkdownLinks` 递归检查嵌套图片与反斜杠转义路径。
+// 最后修改：第 112 轮对话（2026-12-21 07:45）
 // ============================================================================
 
 /**
- * 内部辅助：按 CommonMark 规则反转义链接目标中的反斜杠标点（如 `foo\(1\).png` -> `foo(1).png`）并解码百分号编码。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- */
-function normalizeLocalLinkTarget(rawTarget) {
-  const unescaped = rawTarget.replace(COMMONMARK_PUNCT_ESCAPE_RE, '$1')
-  try {
-    return decodeURIComponent(unescaped)
-  } catch {
-    return unescaped
-  }
-}
-
-/**
- * 内部辅助：收集 Markdown 文本（含嵌套链接标签中的内层图片，如 `[![图](a.png)](b.html)`）里的全部本地链接。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
- */
-function collectAllMarkdownLinks(markdown) {
-  const collected = []
-  const visit = (text) => {
-    for (const link of findMarkdownLinks(text)) {
-      collected.push(link)
-      if (link.label.includes('![')) {
-        visit(link.label)
-      }
-    }
-  }
-  visit(markdown)
-  return collected
-}
-
-/**
  * 内部辅助：检查 Markdown 正文中所有相对本地资源链接的存在性、越界情况与磁盘真实大小写。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * @returns {{ missing: string[], outside: string[], caseMismatches: Array<{ target: string, actualPath: string }> }}
  */
@@ -1039,7 +930,7 @@ function inspectLocalLinks(markdown, sourceFile, contentRoot, dirCache) {
   for (const link of links) {
     const rawTarget = link.target.split(/[?#]/)[0].trim()
     if (!rawTarget || EXTERNAL_OR_ROOT_SCHEME_RE.test(rawTarget)) continue
-    const decoded = normalizeLocalLinkTarget(rawTarget)
+    const decoded = decodeLocalPath(rawTarget)
     const resolved = path.resolve(path.dirname(sourceFile), decoded)
     if (!isPathInside(contentRoot, resolved)) {
       outside.push(rawTarget)

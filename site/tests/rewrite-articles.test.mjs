@@ -1,7 +1,13 @@
 /**
  * @fileoverview 阶段 3 黑盒接口回归测试（覆盖 core/rewrite.mjs 全部 7 接口、cli/articles.mjs 全部 5 接口与 cli/commands.mjs 写锁/日志/端口提示）。
  *
- * 最后修改：第 107 轮对话（2026-12-18 03:08）
+ * 保障覆盖的全部场景：
+ * - YAML frontmatter 无损增删（保注释、引号、CRLF/BOM、删光不写 `{}`）、双括号引用解析与反斜杠转义；
+ * - 相对链接与站内多步路由重写（含 `/Blog/`、`+`/`&`/`#` 逐段编解码、`%2F` 段隔离、嵌套图片与编码大小写）；
+ * - 文章新建/改名/移分组/公开/搜索（本地日期、重名与 `slug` 冲突、防覆盖目录内辅助 `.md`、跨平台分组大小写碰撞、失败完整回滚）；
+ * - CLI 统一入口（只读零日志、真实运行端口提示、写锁串行排队、单命令 `valueOptions` 与 `--` 分隔符防 `-h`/`--drafts`/`--dry-run` 误判）。
+ *
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -434,7 +440,111 @@ try {
   ])
   assert.deepEqual(orderTrace, ['lock-enter', 'lock-exit', 'cli-done'])
 
-  console.log('Stage 3 rewrite, articles & CLI lock/log tests passed (CRLF, \\![[ & [[#]], multi-step /Blog/ routes, aux-.md overwrite guard, group case guard, slug conflict, disk-fail rollback, real port-hint check, write-lock serialization).')
+  // ============================================================================
+  // 4. 跨阶段编解码（含 `+`/`&`/`#` 与 `%2F` 隔离）与 CLI 选项值防 `-h`/`--drafts`/`--dry-run` 误判测试
+  // 保障功能：验证含 `+`/`&`/`#` 的文章与分类网址绝不二次编码成 `%252B` 或漏改；
+  // 验证 `deploy -m "-h"`、`find -- -h`、`list -- -h`、`list -- --drafts`、`find -m -h` 均按对应命令规则准确解析，
+  // 且 `deploy --dry-run` 零写盘而 `deploy -m --dry-run` 正常写日志。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
+  // ============================================================================
+  const specialRewriteSrc = [
+    '[c++](/categories/math/alg/c%2B%2B/)',
+    '[c++未编](/Blog/categories/math/alg/c++/#sec)',
+    '[c++小写](/categories/math/alg/c%2b%2b)',
+    '[A+B](/articles/A+B/)',
+    '[A+B编](/Blog/articles/A%2BB/#top)',
+    '[Q&A](/articles/Q%26A/)',
+    '[C#](/articles/C%23%20Notes/)',
+    '[防跨段](/categories/math/alg%2Fsub/)'
+  ].join('\n')
+  const specialRewriteOut = rewriteLinksForMove(specialRewriteSrc, {
+    oldSourceFile: path.join(sandbox, 'content/articles/Host/Host.md'),
+    newSourceFile: path.join(sandbox, 'content/articles/Host/Host.md'),
+    routeReplacements: [
+      { from: '/categories/math/alg/', to: '/categories/math/algebra/' },
+      { from: '/articles/A%2BB/', to: '/articles/A%2BB%20New/' },
+      { from: '/articles/Q%26A/', to: '/articles/Q%26A%202/' },
+      { from: '/articles/C%23%20Notes/', to: '/articles/C%23%20V2/' }
+    ],
+    siteRoot: sandbox,
+    basePath: '/Blog/'
+  })
+  assert.ok(specialRewriteOut.includes('[c++](/categories/math/algebra/c%2B%2B/)'), '含 + 的子分类绝不能被二次编码成 c%252B%252B')
+  assert.ok(!specialRewriteOut.includes('%252B'), '严禁出现二次编码 %252B')
+  assert.ok(specialRewriteOut.includes('[c++未编](/Blog/categories/math/algebra/c%2B%2B/#sec)'))
+  assert.ok(specialRewriteOut.includes('[c++小写](/categories/math/algebra/c%2B%2B)'))
+  assert.ok(specialRewriteOut.includes('[A+B](/articles/A%2BB%20New/)'))
+  assert.ok(specialRewriteOut.includes('[A+B编](/Blog/articles/A%2BB%20New/#top)'))
+  assert.ok(specialRewriteOut.includes('[Q&A](/articles/Q%26A%202/)'))
+  assert.ok(specialRewriteOut.includes('[C#](/articles/C%23%20V2/)'))
+  assert.ok(specialRewriteOut.includes('[防跨段](/categories/math/alg%2Fsub/)'), '%2F 不得跨段误匹配 /categories/math/alg/')
+
+  // CLI 选项防误判测试（在独立无日志目录的沙盒站测试 `find`/`list` 的 `--` 分隔符、单命令 valueOptions 与 `deploy` 开关）
+  const optCliPaths = setupSite(path.join(sandbox, 'cli-option-guards'))
+  const flagNoteDir = path.join(optCliPaths.articleRoot, 'FlagNote')
+  fs.mkdirSync(flagNoteDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(flagNoteDir, 'FlagNote.md'),
+    '---\ntitle: 含 -h 与 --drafts 关键词的文章\ndate: 2026-12-21\ncategory: misc/inbox/unclassified\n---\n正文\n',
+    'utf8'
+  )
+  const findLogs = []
+  console.log = (...args) => findLogs.push(args.join(' '))
+  try {
+    await runCli(['find', '--', '-h'], { siteRoot: optCliPaths.siteRoot })
+  } finally {
+    console.log = origConsoleLog
+  }
+  assert.ok(findLogs.join('\n').includes('FlagNote'), 'find -- -h 必须真正执行关键词搜索而不是打印帮助')
+
+  const listDashHLogs = []
+  console.log = (...args) => listDashHLogs.push(args.join(' '))
+  try {
+    await runCli(['list', '--', '-h'], { siteRoot: optCliPaths.siteRoot })
+  } finally {
+    console.log = origConsoleLog
+  }
+  assert.ok(listDashHLogs.join('\n').includes('FlagNote'), 'list -- -h 必须剥离 -- 并搜索 -h，不能连带 -- 查空')
+
+  const listDashDraftsLogs = []
+  console.log = (...args) => listDashDraftsLogs.push(args.join(' '))
+  try {
+    await runCli(['list', '--', '--drafts'], { siteRoot: optCliPaths.siteRoot })
+  } finally {
+    console.log = origConsoleLog
+  }
+  assert.ok(listDashDraftsLogs.join('\n').includes('FlagNote'), 'list -- --drafts 必须把 --drafts 当字面关键词而非只列草稿开关')
+
+  const findMinusMHelpLogs = []
+  console.log = (...args) => findMinusMHelpLogs.push(args.join(' '))
+  try {
+    await runCli(['find', '-m', '-h'], { siteRoot: optCliPaths.siteRoot })
+  } finally {
+    console.log = origConsoleLog
+  }
+  assert.ok(findMinusMHelpLogs.join('\n').includes('node blog.mjs find <关键词>'), 'find 不接受 -m 带值选项，find -m -h 必须识别 -h 并打印帮助')
+  assert.equal(fs.existsSync(getLogsDir(optCliPaths.siteRoot)), false, 'find/list 只读命令不得创建日志目录')
+
+  // deploy --dry-run：不建日志目录（即使因为无 git 仓库报错也不会写日志）
+  await assert.rejects(() => runCli(['deploy', '--dry-run'], { siteRoot: optCliPaths.siteRoot }))
+  assert.equal(fs.existsSync(getLogsDir(optCliPaths.siteRoot)), false, 'deploy --dry-run 必须关闭日志写盘')
+
+  // deploy -m "-h"：不能被误判成 --help，应真正进入 deploy 流程并写失败日志
+  const deployHelpCaptured = []
+  console.log = (...args) => deployHelpCaptured.push(args.join(' '))
+  try {
+    await assert.rejects(() => runCli(['deploy', '-m', '-h'], { siteRoot: optCliPaths.siteRoot }))
+  } finally {
+    console.log = origConsoleLog
+  }
+  assert.ok(!deployHelpCaptured.join('\n').includes('node blog.mjs deploy [-m'), 'deploy -m "-h" 不得误判为打印帮助')
+  assert.equal(fs.readdirSync(getLogsDir(optCliPaths.siteRoot)).filter((n) => n.endsWith('.log')).length, 1, 'deploy -m "-h" 属于正式发布入口，应生成 1 份日志')
+
+  // deploy -m --dry-run：--dry-run 是 -m 的提交说明值而非开关，同样必须进入正式 deploy 并写日志
+  await assert.rejects(() => runCli(['deploy', '-m', '--dry-run'], { siteRoot: optCliPaths.siteRoot }))
+  assert.equal(fs.readdirSync(getLogsDir(optCliPaths.siteRoot)).filter((n) => n.endsWith('.log')).length, 2, 'deploy -m --dry-run 必须按正式发布记录日志')
+
+  console.log('Stage 3 rewrite, articles & CLI lock/log tests passed (CRLF, \\![[ & [[#]], multi-step /Blog/ routes, +/&/# codec, aux-.md overwrite guard, group case guard, slug conflict, disk-fail rollback, real port-hint check, CLI option guards, write-lock serialization).')
 } finally {
   fs.rmSync(sandbox, { recursive: true, force: true })
 }

@@ -1,37 +1,52 @@
 /**
  * @fileoverview 命令与外部子进程（如 git、xelatex）的运行日志记录与自动清理。
  *
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
- * 本模块仅依赖第 1 层 `fs-safe.mjs` 的本地时间格式化函数，作为固定边界的黑盒模块提供以下 4 个对外接口：
+ * 本模块位于依赖图第 1 层（零本地模块依赖），作为固定边界的黑盒模块提供以下 4 个对外接口：
  * 1. `getLogsDir`：返回站点运行日志目录唯一路径（`<siteRoot>/.cache/logs`）；
  * 2. `pruneOldLogs`：按数量上限淘汰最旧 `.log` 文件，保护当前活跃日志与非 `.log` 文件；
  * 3. `createCommandLogger`：创建命令日志记录器（`enabled: false` 时返回零写盘空记录器，`enabled: true` 缺 `siteRoot` 时报错）；
  * 4. `runSubprocessLogged`：异步运行外部子进程，同时实时输出到终端并按行完整写入日志。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
- * - 日志文件名中的时间戳、单调递增防重序号、标签清洗规则与 PID 拼装格式；
+ * - 本地时间戳格式、单调递增防重序号、标签清洗规则与 PID 拼装格式；
  * - 磁盘写盘异常（如运行期间 `.cache/logs/` 被删或磁盘写满）时的单次建目录重试与 stderr 降级策略；
  * - 子进程 `stdout`/`stderr` 分片流的行缓冲切分与防重复结算状态机。
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { localDateTimeString } from './fs-safe.mjs'
 
 // ============================================================================
-// 1. 模块内部常量与文件名辅助（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 1. 模块内部常量与文件名辅助
+// 保障功能：不依赖任何同层模块生成本地毫秒级时间戳前缀并清洗命令名，保证同一毫秒多次创建日志也不重名。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 const DEFAULT_MAX_LOG_FILES = 30
 let logSequence = 0
 
 /**
+ * 内部辅助：生成本地时区的 `YYYY-MM-DD HH:mm:ss` 日期时间字符串（不依赖同层模块）。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ */
+function formatLocalDateTime(date = new Date()) {
+  const yyyy = String(date.getFullYear())
+  const mo = String(date.getMonth() + 1).padStart(2, '0')
+  const dd = String(date.getDate()).padStart(2, '0')
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mi = String(date.getMinutes()).padStart(2, '0')
+  const ss = String(date.getSeconds()).padStart(2, '0')
+  return `${yyyy}-${mo}-${dd} ${hh}:${mi}:${ss}`
+}
+
+/**
  * 内部辅助：生成适合作为日志文件名前缀的本地时间戳（精确到毫秒）。
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  */
 function timestampForFile(date = new Date()) {
-  const base = localDateTimeString(date).replace(/[-:]/g, '').replace(' ', '-')
+  const base = formatLocalDateTime(date).replace(/[-:]/g, '').replace(' ', '-')
   const ms = String(date.getMilliseconds()).padStart(3, '0')
   return `${base}-${ms}`
 }
@@ -45,7 +60,9 @@ function sanitizeTag(value) {
 }
 
 // ============================================================================
-// 2. 日志目录与旧日志清理（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 2. 日志目录与旧日志清理
+// 保障功能：提供 `.cache/logs/` 唯一路径并按份数上限稳定淘汰最旧 `.log` 文件（保护活跃日志与非 `.log` 文件）。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -61,8 +78,8 @@ export function getLogsDir(siteRoot) {
 
 /**
  * 清理日志目录中超出数量上限的最旧 `.log` 文件（按 ASCII 文件名升序与修改时间升序淘汰）。
- * 非 `.log` 文件与显式排除的活跃日志文件（`excludeFile`）不会被删除。
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * 非 `.log` 文件与显式排除的活跃日志文件（`excludeFile`）不会被删除；目录不存在或读取权限异常时安全返回 0，绝不中断主流程。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * @param {string} logsDir 日志目录路径。
  * @param {number} [maxFiles=30] 最多保留的日志文件份数（须为正整数）。
@@ -70,9 +87,17 @@ export function getLogsDir(siteRoot) {
  * @returns {number} 实际成功删除的旧日志数量。
  */
 export function pruneOldLogs(logsDir, maxFiles = DEFAULT_MAX_LOG_FILES, { excludeFile = null } = {}) {
-  if (!fs.existsSync(logsDir) || !Number.isInteger(maxFiles) || maxFiles < 1) return 0
+  if (!Number.isInteger(maxFiles) || maxFiles < 1) {
+    return 0
+  }
+  let dirEntries
+  try {
+    dirEntries = fs.readdirSync(logsDir, { withFileTypes: true })
+  } catch {
+    return 0
+  }
   const excludedResolved = excludeFile ? path.resolve(excludeFile) : null
-  const files = fs.readdirSync(logsDir, { withFileTypes: true })
+  const files = dirEntries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.log'))
     .map((entry) => {
       const full = path.resolve(logsDir, entry.name)
@@ -90,8 +115,12 @@ export function pruneOldLogs(logsDir, maxFiles = DEFAULT_MAX_LOG_FILES, { exclud
   let remaining = files.length
   let removed = 0
   for (const item of files) {
-    if (remaining <= maxFiles) break
-    if (excludedResolved && item.full === excludedResolved) continue
+    if (remaining <= maxFiles) {
+      break
+    }
+    if (excludedResolved && item.full === excludedResolved) {
+      continue
+    }
     try {
       fs.unlinkSync(item.full)
       removed += 1
@@ -107,7 +136,10 @@ export function pruneOldLogs(logsDir, maxFiles = DEFAULT_MAX_LOG_FILES, { exclud
 }
 
 // ============================================================================
-// 3. 命令日志记录器与外部子进程日志执行（最后修改：第 103 轮对话，2026-12-17 07:35）
+// 3. 命令日志记录器与外部子进程日志执行
+// 保障功能：支持只读命令关闭写盘、日志写入失败自动建目录重试或安全降级不崩主命令、
+// 以及外部子进程 stdout/stderr 实时输出与按行完整落盘。
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -115,8 +147,9 @@ export function pruneOldLogs(logsDir, maxFiles = DEFAULT_MAX_LOG_FILES, { exclud
  *
  * - 当 `enabled` 为 false 时返回不执行任何磁盘操作的空日志器（确保纯只读命令零写盘）；
  * - 当 `enabled` 为 true 但未提供 `siteRoot` 时直接抛错，不静默退化；
- * - 文件名包含单调递增序号，同一毫秒内连续创建多个日志器也不会撞名。
- * 最后修改：第 103 轮对话（2026-12-17 07:35）
+ * - 文件名包含单调递增序号，同一毫秒内连续创建多个日志器也不会撞名；
+ * - 建目录、追加日志或清理旧日志遇到任何磁盘/权限异常时均只向 stderr 输出一次降级告警并停写，绝不拖垮主命令。
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  *
  * @param {{ siteRoot?: string, command?: string, args?: string[], enabled?: boolean, maxFiles?: number }} [options]
  * @returns {{
@@ -152,14 +185,33 @@ export function createCommandLogger({
   }
 
   const logsDir = getLogsDir(siteRoot)
-  fs.mkdirSync(logsDir, { recursive: true })
   logSequence += 1
   const seq = String(logSequence).padStart(4, '0')
   const logFile = path.join(logsDir, `${timestampForFile()}-${seq}-${sanitizeTag(command)}-${process.pid}.log`)
 
   let writeDisabled = false
+  const disableWithStderrWarning = (error) => {
+    if (writeDisabled) {
+      return
+    }
+    writeDisabled = true
+    try {
+      process.stderr.write(`[日志写入失败，已停写本次日志] ${error?.message || String(error)}\n`)
+    } catch {
+      // 忽略 stderr 自身关闭时的写入错误。
+    }
+  }
+
+  try {
+    fs.mkdirSync(logsDir, { recursive: true })
+  } catch (error) {
+    disableWithStderrWarning(error)
+  }
+
   const safeAppendRaw = (lineText) => {
-    if (writeDisabled) return
+    if (writeDisabled) {
+      return
+    }
     try {
       fs.appendFileSync(logFile, lineText, 'utf8')
     } catch (error) {
@@ -173,27 +225,24 @@ export function createCommandLogger({
           // 落入下方降级分支。
         }
       }
-      writeDisabled = true
-      try {
-        process.stderr.write(`[日志写入失败，已停写本次日志] ${error?.message || String(error)}\n`)
-      } catch {
-        // 忽略 stderr 自身关闭时的写入错误。
-      }
+      disableWithStderrWarning(error)
     }
   }
 
   const append = (level, text) => {
     const body = String(text ?? '')
     const lines = body.endsWith('\n') ? body : `${body}\n`
-    safeAppendRaw(`[${localDateTimeString()}] [${level}] ${lines}`)
+    safeAppendRaw(`[${formatLocalDateTime()}] [${level}] ${lines}`)
   }
 
   append('START', `command=${command} args=${JSON.stringify(args)} cwd=${process.cwd()}`)
-  pruneOldLogs(logsDir, maxFiles, { excludeFile: logFile })
+  if (!writeDisabled) {
+    pruneOldLogs(logsDir, maxFiles, { excludeFile: logFile })
+  }
 
   return {
     enabled: true,
-    logFile,
+    logFile: writeDisabled ? null : logFile,
     info(message) {
       append('INFO', message)
     },
@@ -205,8 +254,10 @@ export function createCommandLogger({
     },
     subprocess(label, text) {
       const content = String(text ?? '')
-      if (!content) return
-      safeAppendRaw(`[${localDateTimeString()}] [${label}] ${content.endsWith('\n') ? content : `${content}\n`}`)
+      if (!content) {
+        return
+      }
+      safeAppendRaw(`[${formatLocalDateTime()}] [${label}] ${content.endsWith('\n') ? content : `${content}\n`}`)
     },
     close({ ok = true, error = null } = {}) {
       if (ok) {
@@ -215,7 +266,9 @@ export function createCommandLogger({
         const detail = error instanceof Error ? (error.stack || error.message) : String(error ?? 'unknown error')
         append('END', `status=failed error=${detail}`)
       }
-      pruneOldLogs(logsDir, maxFiles, { excludeFile: logFile })
+      if (!writeDisabled) {
+        pruneOldLogs(logsDir, maxFiles, { excludeFile: logFile })
+      }
     }
   }
 }

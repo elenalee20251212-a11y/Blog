@@ -10,7 +10,7 @@
  * - 多步 `undo [数字]`（含连续 3 步改名 `undo 3`、改名改回原名 `undo 2`、10 步上限淘汰、旧单步历史自动迁移）；
  * - 冲突拦截与失败回滚（文章正文/`site.yml`/目录手工冲突拦撤销、损坏历史文件在落盘前拦 `apply` 与 `undo`、`apply` 与 `undo` 写盘失败事务回滚）。
  *
- * 最后修改：第 108 轮对话（2026-12-18 04:08）
+ * 最后修改：第 112 轮对话（2026-12-21 07:45）
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -18,6 +18,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { createSitePaths, loadSiteModel } from '../core/model.mjs'
 import { applyTaxonomyUpdate, undoTaxonomyUpdate } from '../core/taxonomy.mjs'
+import { getLogsDir } from '../core/logger.mjs'
 import { runCli } from '../cli/commands.mjs'
 
 const SITE_ROOT = path.resolve(import.meta.dirname, '..')
@@ -107,8 +108,8 @@ try {
   // ============================================================================
   // 1. 无改动零写盘保注释 + dryRun 只读 + 返回值封装 + 改名/父级改名与移动保序 + 辅助 .md 与中文空格文章名同步
   // 保障功能：无改动时不覆写 category-tree.yml；dryRun 零写盘；返回值仅暴露精简 summary 不泄露内部 plan；
-  // 子级改名、二级父级改名、二级父级移动均严格保留原有自定义子项顺序；同步主文、辅助 .md、中文/空格文件名文章。
-  // 最后修改：第 108 轮对话（2026-12-18 04:08）
+  // 子级改名、二级父级改名、二级父级移动均严格保留原有自定义子项顺序；同步主文、辅助 .md、中文/空格文件名文章；精确核对改动文件数。
+  // 最后修改：第 112 轮对话（2026-12-21 07:45）
   // ============================================================================
   const s1Paths = setupSite(path.join(sandbox, 'order-and-links'))
   const originalTreeBytes = fs.readFileSync(s1Paths.treeConfigPath, 'utf8')
@@ -157,7 +158,7 @@ try {
   assert.equal(applied1.changed, true)
   assert.deepEqual(Object.keys(applied1).sort(), ['changed', 'summary'])
   assert.equal(applied1.summary.renamedCategoryDirs.length, 1)
-  assert.ok(applied1.summary.updatedFileCount >= 4)
+  assert.equal(applied1.summary.updatedFileCount, 4, '应精确更新 4 个受影响的 Markdown 文件')
   const afterTreeText = fs.readFileSync(s1Paths.treeConfigPath, 'utf8')
   assert.ok(!afterTreeText.replace(/\r\n/g, '').includes('\n'), '改写后的 category-tree.yml 应保持原文件 CRLF')
   const algChildren = loadSiteModel(s1Paths).categoriesById.get('alg').children.map((c) => c.id)
@@ -222,10 +223,10 @@ try {
   )
 
   // ============================================================================
-  // 2. 顺序虚拟目录状态机：腾出名称复用、三步互换与 rename+merge 无孤儿目录
-  // 保障功能：支持 `s2->s3; s1->s2` 链式腾名复用、`s1->tmp; s2->s1; tmp->s2` 互换、
-  // `rename s1->s2; merge s2->s3` 不残留 s2 空目录且 preservedCategoryDirs 指向最终目标 s3。
-  // 最后修改：第 108 轮对话（2026-12-18 04:08）
+  // 2. 顺序虚拟目录状态机：先改走旧名或删占位再复用、三步互换、rename+merge 无孤儿目录与非空保留撞名拦截
+  // 保障功能：支持 `s2->s2-moved; s1->s2` 先改走再复用、`remove/merge(占位) s2; rename s1->s2` 先删占位再复用及失败回滚、
+  // `s1->tmp; s2->s1; tmp->s2` 互换、`rename+merge` 不留中间孤儿目录，且非空合并保留目录占住原位时在 dryRun 与正式执行均拦截改名撞名。
+  // 最后修改：第 112 轮对话（2026-12-21 07:25）
   // ============================================================================
   const reusePaths = setupSite(path.join(sandbox, 'dir-reuse-and-swap'))
   fs.mkdirSync(path.join(reusePaths.categoryRoot, 's1'), { recursive: true })
@@ -632,7 +633,204 @@ try {
   undoTaxonomyUpdate(rollPaths)
   assert.equal(fs.existsSync(path.join(rCatS1, 's1.md')), true)
 
-  console.log('Stage 4 taxonomy tests passed (all 12 groups: order & parent-order, zero-write comments, sequential dir reuse/swap/rename+merge, pre-edited multi-step, remove/merge ref & hr guards, 3-step & roundtrip undo, cap-10 & legacy migration, corrupt history guard, apply & undo rollback).')
+  // ============================================================================
+  // 6. 跨阶段合并审查新增高危回归：删占位再复用+回滚、非空保留撞名拦 dryRun、改写后删占位 undo 2、
+  //    相对 Markdown/嵌套图删分类拦截、含 +/&/# 分类编码与端到端 CLI 全链路联调
+  // 保障功能：覆盖阻塞 #1/#2、高 #3/#4 及跨阶段 CLI 联调（new -> rename -> group -> u -> undo -> publish -> check）。
+  // 最后修改：第 112 轮对话（2026-12-21 07:25）
+  // ============================================================================
+
+  // 6.1 先删占位 s2 再把 s1 改名复用 s2：dryRun 与正式执行均通过；写盘失败严格逆序回滚；undo 完整还原两目录
+  const delReusePaths = setupSite(path.join(sandbox, 'remove-then-reuse'))
+  const drS1 = path.join(delReusePaths.categoryRoot, 's1')
+  const drS2 = path.join(delReusePaths.categoryRoot, 's2')
+  fs.mkdirSync(drS1, { recursive: true })
+  fs.mkdirSync(drS2, { recursive: true })
+  fs.writeFileSync(path.join(drS1, 's1.md'), '有效正文：来自 s1\n', 'utf8')
+  fs.writeFileSync(path.join(drS2, 's2.md'), '# 系列二\n\n<!-- 占位 -->\n', 'utf8')
+  const drDoc = YAML.parse(fs.readFileSync(delReusePaths.treeConfigPath, 'utf8'))
+  drDoc.changes = [
+    { remove: { category: 'math/alg/s2' } },
+    { rename: { from: 'math/alg/s1', to: 'math/alg/s2' } }
+  ]
+  const drTreeBefore = YAML.stringify(drDoc)
+  fs.writeFileSync(delReusePaths.treeConfigPath, drTreeBefore, 'utf8')
+  assert.equal(applyTaxonomyUpdate(delReusePaths, { dryRun: true }).changed, true)
+
+  // 模拟树文件写盘失败：必须先撤回 s2->s1 改名，再恢复被删的占位 s2，两者互不覆盖！
+  fs.writeFileSync = (file, data, opts) => {
+    if (String(file).startsWith(delReusePaths.treeConfigPath)) {
+      const err = new Error('simulated remove-reuse tree fail')
+      err.code = 'ENOSPC'
+      throw err
+    }
+    return realWriteFileSync(file, data, opts)
+  }
+  try {
+    assert.throws(() => applyTaxonomyUpdate(delReusePaths), /simulated remove-reuse tree fail/)
+  } finally {
+    fs.writeFileSync = realWriteFileSync
+  }
+  assert.equal(fs.readFileSync(path.join(drS1, 's1.md'), 'utf8'), '有效正文：来自 s1\n', '逆序回滚后 s1 必须完好恢复')
+  assert.ok(fs.readFileSync(path.join(drS2, 's2.md'), 'utf8').includes('占位'), '逆序回滚后被删占位目录 s2 必须完好恢复')
+
+  // 极端回滚安全测试：若阶段 C 失败且 tx.rollback() 移回 s2->s1 也失败（s2 仍装着作者手写的 s1 正文），
+  // 绝不能用被删的占位快照覆盖 s2，必须保留作者正文并在报错中明确提示！
+  const realRenameSync = fs.renameSync
+  let triggerRollbackRenameFail = false
+  fs.writeFileSync = (file, data, opts) => {
+    if (String(file).startsWith(delReusePaths.treeConfigPath)) {
+      triggerRollbackRenameFail = true
+      const err = new Error('simulated tree fail before rollback rename fail')
+      err.code = 'ENOSPC'
+      throw err
+    }
+    return realWriteFileSync(file, data, opts)
+  }
+  fs.renameSync = (from, to) => {
+    if (triggerRollbackRenameFail && path.resolve(String(from)) === path.resolve(drS2)) {
+      const err = new Error('simulated EPERM during rollback rename')
+      err.code = 'EPERM'
+      throw err
+    }
+    return realRenameSync(from, to)
+  }
+  try {
+    assert.throws(() => applyTaxonomyUpdate(delReusePaths), /避免覆盖现有正文已跳过恢复/)
+  } finally {
+    fs.writeFileSync = realWriteFileSync
+    fs.renameSync = realRenameSync
+  }
+  // 关键不变量：即便回滚移回失败，留在 s2 目录里的作者手写 s1 正文也绝不能被占位快照覆盖！
+  assert.equal(fs.readFileSync(path.join(drS2, 's1.md'), 'utf8'), '有效正文：来自 s1\n', '回滚移回失败时绝不能用占位快照覆盖作者手写正文')
+  // 手工把测试沙盒复原后继续后续正常执行与撤销测试
+  fs.renameSync(drS2, drS1)
+  fs.mkdirSync(drS2, { recursive: true })
+  fs.writeFileSync(path.join(drS2, 's2.md'), '# 系列二\n\n<!-- 占位 -->\n', 'utf8')
+
+  // 正式执行并撤销
+  applyTaxonomyUpdate(delReusePaths)
+  assert.equal(fs.existsSync(drS1), false)
+  assert.equal(fs.readFileSync(path.join(drS2, 's2.md'), 'utf8'), '有效正文：来自 s1\n')
+  undoTaxonomyUpdate(delReusePaths)
+  assert.equal(fs.readFileSync(path.join(drS1, 's1.md'), 'utf8'), '有效正文：来自 s1\n')
+  assert.ok(fs.readFileSync(path.join(drS2, 's2.md'), 'utf8').includes('占位'))
+
+  // 6.2 合并非空旧目录后再改名复用该目录名（直接 merge+rename 与 rename+merge+rename 两种顺序）：dryRun 与 apply 均必须拦住！
+  const preservedColPaths = setupSite(path.join(sandbox, 'preserved-collision'))
+  fs.mkdirSync(path.join(preservedColPaths.categoryRoot, 's1'), { recursive: true })
+  fs.mkdirSync(path.join(preservedColPaths.categoryRoot, 's2'), { recursive: true })
+  fs.writeFileSync(path.join(preservedColPaths.categoryRoot, 's1', 's1.md'), 's1 手写正文\n', 'utf8')
+  fs.writeFileSync(path.join(preservedColPaths.categoryRoot, 's2', 's2.md'), 's2 手写正文\n', 'utf8')
+  let pcDoc = YAML.parse(fs.readFileSync(preservedColPaths.treeConfigPath, 'utf8'))
+  pcDoc.changes = [
+    { merge: { from: 'math/alg/s2', into: 'math/alg/s3' } },
+    { rename: { from: 'math/alg/s1', to: 'math/alg/s2' } }
+  ]
+  fs.writeFileSync(preservedColPaths.treeConfigPath, YAML.stringify(pcDoc), 'utf8')
+  assert.throws(() => applyTaxonomyUpdate(preservedColPaths, { dryRun: true }), /保留在原处/, 'merge 非空 s2 后再 rename s1->s2 必须在 dryRun 即拦住')
+  assert.throws(() => applyTaxonomyUpdate(preservedColPaths), /保留在原处/)
+
+  // rename s1 -> s1-mid; rename s2 -> s1; merge s1-mid -> s3（s1 非空保留在原位，s2 试图占 s1）：同样必须在 dryRun 即拦住！
+  pcDoc.changes = [
+    { rename: { from: 'math/alg/s1', to: 'math/alg/s1-mid' } },
+    { rename: { from: 'math/alg/s2', to: 'math/alg/s1' } },
+    { merge: { from: 'math/alg/s1-mid', into: 'math/alg/s3' } }
+  ]
+  fs.writeFileSync(preservedColPaths.treeConfigPath, YAML.stringify(pcDoc), 'utf8')
+  assert.throws(() => applyTaxonomyUpdate(preservedColPaths, { dryRun: true }), /保留在原处/, 'rename+reuse+merge 非空原目录必须在 dryRun 即拦住')
+
+  // 6.3 第 1 步改写占位目录 s3/s3.md，第 2 步删除占位目录 s3，再运行 undo 2：绝不误报冲突且完整恢复第 0 版内容！
+  const editThenRemovePaths = setupSite(path.join(sandbox, 'edit-then-remove-undo2'))
+  const etrS3 = path.join(editThenRemovePaths.categoryRoot, 's3')
+  fs.mkdirSync(etrS3, { recursive: true })
+  const etrOriginalS3 = '# 系列三\n\n<!-- [旧引用](/categories/math/alg/s1/) -->\n'
+  fs.writeFileSync(path.join(etrS3, 's3.md'), etrOriginalS3, 'utf8')
+  let etrDoc = YAML.parse(fs.readFileSync(editThenRemovePaths.treeConfigPath, 'utf8'))
+  etrDoc.changes = [{ rename: { from: 'math/alg/s1', to: 'math/alg/s1-new' } }]
+  fs.writeFileSync(editThenRemovePaths.treeConfigPath, YAML.stringify(etrDoc), 'utf8')
+  applyTaxonomyUpdate(editThenRemovePaths)
+  assert.ok(fs.readFileSync(path.join(etrS3, 's3.md'), 'utf8').includes('/categories/math/alg/s1-new/'))
+
+  etrDoc = YAML.parse(fs.readFileSync(editThenRemovePaths.treeConfigPath, 'utf8'))
+  etrDoc.changes = [{ remove: { category: 'math/alg/s3' } }]
+  fs.writeFileSync(editThenRemovePaths.treeConfigPath, YAML.stringify(etrDoc), 'utf8')
+  applyTaxonomyUpdate(editThenRemovePaths)
+  assert.equal(fs.existsSync(etrS3), false)
+
+  const etrUndoRes = undoTaxonomyUpdate(editThenRemovePaths, { steps: 2 })
+  assert.equal(etrUndoRes.undoneSteps, 2)
+  assert.equal(fs.readFileSync(path.join(etrS3, 's3.md'), 'utf8'), etrOriginalS3, 'undo 2 必须把先改写后删除的占位目录恢复回第 0 版原内容')
+
+  // 6.4 删除分类拦截普通相对 Markdown 链接、嵌套图片链接以及含 + 特殊字符分类网址
+  const relGuardTree = YAML.stringify({
+    changes: [{ remove: { category: 'math/alg/c++' } }],
+    tree: [
+      {
+        id: 'math',
+        title: '数学',
+        children: [
+          { id: 'alg', title: '代数', children: [{ id: 's1', title: '系列一' }, { id: 'c++', title: 'C++专题' }] }
+        ]
+      },
+      {
+        id: 'misc',
+        title: '杂项',
+        children: [{ id: 'inbox', title: '待整理', children: [{ id: 'unclassified', title: '待分类' }] }]
+      }
+    ]
+  })
+  const relGuardPaths = setupSite(path.join(sandbox, 'rel-and-plus-guards'), { customTreeText: relGuardTree })
+  const relGuardArt = writeArticle(relGuardPaths, 'RelArt', 'math/alg/s1', '相对链接：[简介](../../categories/c++/c++.md)\n')
+  assert.throws(() => applyTaxonomyUpdate(relGuardPaths), /相对链接指向将被删除的分类目录/, '删除分类必须拦住普通相对路径 Markdown 链接')
+
+  fs.writeFileSync(relGuardArt, '---\ntitle: RelArt\ndate: 2026-12-18\ncategory: math/alg/s1\n---\n嵌套图：[![图](/Blog/categories/math/alg/c%2B%2B/)](https://example.com)\n', 'utf8')
+  assert.throws(() => applyTaxonomyUpdate(relGuardPaths), /仍被正文引用/, '删除分类必须拦住嵌套图片链接与含 + 的编码网址')
+
+  fs.writeFileSync(relGuardArt, '---\ntitle: RelArt\ndate: 2026-12-18\ncategory: math/alg/s1\n---\n未编码+：[c++](/categories/math/alg/c++/)\n', 'utf8')
+  assert.throws(() => applyTaxonomyUpdate(relGuardPaths), /仍被正文引用/, '删除分类必须拦住含 + 的未编码网址')
+
+  // 父级改名 math/alg -> math/algebra：含 + 的子分类链接绝不被二次编码成 c%252B%252B
+  fs.writeFileSync(relGuardArt, '---\ntitle: RelArt\ndate: 2026-12-18\ncategory: math/alg/c++\n---\n[c++](/categories/math/alg/c%2B%2B/) 与 [线上](/Blog/categories/math/alg/c++/)\n', 'utf8')
+  const plusRenameDoc = YAML.parse(fs.readFileSync(relGuardPaths.treeConfigPath, 'utf8'))
+  plusRenameDoc.changes = [{ rename: { from: 'math/alg', to: 'math/algebra' } }]
+  fs.writeFileSync(relGuardPaths.treeConfigPath, YAML.stringify(plusRenameDoc), 'utf8')
+  applyTaxonomyUpdate(relGuardPaths)
+  const relArtAfterPlus = fs.readFileSync(relGuardArt, 'utf8')
+  assert.ok(relArtAfterPlus.includes('/categories/math/algebra/c%2B%2B/'))
+  assert.ok(relArtAfterPlus.includes('/Blog/categories/math/algebra/c%2B%2B/'))
+  assert.ok(!relArtAfterPlus.includes('%252B'), '父级改名绝不能把 c%2B%2B 二次编码成 c%252B%252B')
+
+  // 6.5 跨阶段完整 CLI 链路联调：new draft -> rename(含+) -> group -> u(含 preservedCategoryDirs 提醒与嵌套写锁) -> undo -> publish -> check
+  const cliChainPaths = setupSite(path.join(sandbox, 'cli-full-chain'))
+  fs.mkdirSync(path.join(cliChainPaths.categoryRoot, 's2'), { recursive: true })
+  fs.writeFileSync(path.join(cliChainPaths.categoryRoot, 's2', 's2.md'), '# 系列二\n\n作者保留手写介绍。\n', 'utf8')
+  await runCli(['new', 'draft', 'Chain Note'], { siteRoot: cliChainPaths.siteRoot })
+  await runCli(['rename', 'Chain Note', 'Chain+Note'], { siteRoot: cliChainPaths.siteRoot })
+  await runCli(['group', 'Chain+Note', 'Series A'], { siteRoot: cliChainPaths.siteRoot })
+  assert.equal(loadSiteModel(cliChainPaths).draftArticles.some((a) => a.id === 'Chain+Note'), true, 'publish 前文章应为草稿状态')
+
+  const chainDoc = YAML.parse(fs.readFileSync(cliChainPaths.treeConfigPath, 'utf8'))
+  chainDoc.changes = [{ merge: { from: 'math/alg/s2', into: 'math/alg/s3' } }]
+  fs.writeFileSync(cliChainPaths.treeConfigPath, YAML.stringify(chainDoc), 'utf8')
+  const origWarn = console.warn
+  const warnLines = []
+  console.warn = (...args) => warnLines.push(args.join(' '))
+  try {
+    await runCli(['u'], { siteRoot: cliChainPaths.siteRoot })
+  } finally {
+    console.warn = origWarn
+  }
+  assert.ok(warnLines.some((l) => l.includes('s2') && l.includes('s3')), 'runCli(["u"]) 必须输出合并保留旧目录提醒')
+  const chainLogs = fs.readdirSync(getLogsDir(cliChainPaths.siteRoot)).filter((n) => n.endsWith('.log'))
+  assert.ok(chainLogs.length >= 4, '写入链路命令应全部生成运行日志')
+  await runCli(['undo', '1'], { siteRoot: cliChainPaths.siteRoot })
+  await runCli(['publish', 'Chain+Note'], { siteRoot: cliChainPaths.siteRoot })
+  await runCli(['check'], { siteRoot: cliChainPaths.siteRoot })
+  assert.equal(loadSiteModel(cliChainPaths).draftArticles.some((a) => a.id === 'Chain+Note'), false)
+  assert.equal(loadSiteModel(cliChainPaths).publishedArticles.some((a) => a.id === 'Chain+Note'), true)
+
+  console.log('Stage 4 taxonomy tests passed (all 17 groups: order & parent-order, zero-write comments, dir reuse/remove+reuse/swap/rename+merge/preserved-collision, pre-edited multi-step, remove/merge ref & rel & nested & hr guards, +/&/# codec, 3-step/roundtrip/edit+remove undo, cap-10 & legacy migration, corrupt history guard, apply & undo rollback, full CLI chain).')
 } finally {
   fs.rmSync(sandbox, { recursive: true, force: true })
 }

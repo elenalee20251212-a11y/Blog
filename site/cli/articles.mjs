@@ -1,7 +1,7 @@
 /**
  * @fileoverview 文章日常维护命令核心实现（新建文章/草稿、重命名、移动本地分组、取消草稿公开与文章搜索）。
  *
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
+ * 最后修改：第 112 轮对话（2026-12-21 07:25）
  *
  * 本模块位于依赖图第 4 层（调用 `core/fs-safe.mjs`、`core/model.mjs`、`core/rewrite.mjs`），
  * 作为固定边界的黑盒模块对外提供以下 5 个高内聚的文章业务接口：
@@ -21,25 +21,30 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { FileTransaction, localDateString, withWriteLock } from '../core/fs-safe.mjs'
 import {
-  articleRoute,
+  FileTransaction,
+  findCaseInsensitiveEntry,
   foldKey,
   foldPath,
   isPathInside,
+  localDateString,
+  posixPath,
+  walkFiles,
+  withWriteLock
+} from '../core/fs-safe.mjs'
+import {
+  articleRoute,
   loadSiteModel,
   normalizeGroupPath,
-  posixPath,
-  validateArticleName,
-  walkFiles
+  validateArticleName
 } from '../core/model.mjs'
 import { removeFrontmatterField, rewriteLinksForMove } from '../core/rewrite.mjs'
 
 // ============================================================================
 // 1. 路径解析、重名与 slug 冲突拦截以及内部移动映射辅助
-// 保障功能：校验文章路径合法性、跨 Windows/Linux 拦截中间分组目录大小写碰撞与现有文章目录嵌套、
+// 保障功能：校验文章路径合法性、复用第 1 层 `findCaseInsensitiveEntry` 跨 Windows/Linux 拦截中间分组目录大小写碰撞与现有文章目录嵌套、
 // 拦截重名损坏状态、阻止改名覆盖文章文件夹内同名辅助 `.md`、检查全站 `id` 与 `slug` 双重冲突。
-// 最后修改：第 107 轮对话（2026-12-18 03:06）
+// 最后修改：第 112 轮对话（2026-12-21 07:25）
 // ============================================================================
 
 /**
@@ -55,21 +60,6 @@ function parseArticleTarget(rawTarget) {
   if (nameError) throw new Error(nameError)
   const group = normalizeGroupPath(parts.slice(0, -1).join('/'))
   return { id, group }
-}
-
-/**
- * 内部辅助：检查父目录中是否存在与指定名称忽略大小写重名的已有条目（跨 Windows/Linux 一致拦截）。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
- */
-function findCaseInsensitiveEntry(parentDir, name) {
-  if (!fs.existsSync(parentDir)) return null
-  const folded = foldKey(name)
-  for (const entry of fs.readdirSync(parentDir)) {
-    if (foldKey(entry) === folded) {
-      return { name: entry, fullPath: path.join(parentDir, entry) }
-    }
-  }
-  return null
 }
 
 /**
