@@ -30,7 +30,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: npm ci
         working-directory: site
-      - run: node blog.mjs generate --production
+      - run: node blog.mjs generate --production --skip-taxonomy
         working-directory: site
       - uses: actions/upload-pages-artifact@v4
         with:

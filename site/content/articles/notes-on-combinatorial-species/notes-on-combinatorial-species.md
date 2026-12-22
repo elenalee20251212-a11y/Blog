@@ -23,6 +23,39 @@ category: miscellaneous/inbox/unclassified
 - 算**标号对象**（比如标号图、集合划分、置换），用**指数生成函数（EGF）**：$F(z) = \sum_{n \ge 0} a_n \frac{z^n}{n!}$；
 - 算**无标号对象**（忽略顶点标号、只看同构类，比如无标号图、整数分拆），用**普通生成函数（OGF）**：$\widetilde{F}(z) = \sum_{n \ge 0} \tilde{a}_n z^n$。
 
+具体来说OGF和EGF的乘法分别满足$$
+\begin{aligned}
+\widetilde{A}\widetilde{B} &=\sum_{n=0}^\infty \left(  \sum_{k=0}^{n} a_k b_{n-k} \right) x^n\\
+AB&=\sum_{n=0}^\infty \left( \sum_{k=0}^{n} \binom{n}{k} a_k b_{n-k} \right) \frac{x^n}{n!}
+\end{aligned}
+$$
+
+要把一个大小为 $k$ 的结构 $\alpha$ 和一个大小为 $n-k$ 的结构 $\beta$ 拼成一个大小为 $n$ 的组合结构, 如果这个组合结构中的 $n$ 个元素是无序的, 则选定 $\alpha$ 和 $\beta$ 后只有唯一一种拼接方式, 次数总数为 $\sum_{k=0}^{n} a_k b_{n-k}$ ; 反过来如果这个结构有标号集合 $\{1, 2, \dots, n\}$ , 在拼接时, 必须先从这 $n$ 个标号中挑出 $k$ 个分配给 $\alpha$ , 剩下的 $n-k$ 个分配给 $\beta$ , 则此时还需乘以 $\binom{n}{k}$ .
+
+对 EGF , 它的复合 $F\circ G$ 含义是先把 $[n]$ 分块, 每个块内分别独立使用 $G$ 的组合结构, 块间使用 $F$ 的组合结构. 如果要把 $k$ 个分别有标号的连通分支无序组装成一个整体, 由于此时处理的是有标号对象, 这些连通分支天然可区分, 从而除以 $k!$ 可以消除分支间的排列顺序，得到 $\frac{G(x)^k}{k!}$ , 再给它乘以 $F$ 中 $\frac{x^k}{k!}$ 系数就得到 $F\circ G$ .
+
+比如说对孤立单点集, 它的 EGF 是 $x$ , 因此把一般集合划分为一块的方案数 EGF 是所有 $\frac{x^k}{k!}$ 求和, 也就是 $e^x$ , 它的 $\frac{x^n}{n!}$ 系数正是 $1$ .
+
+> 注意对 OGF 无法这么做, 因为没有一般的方法对无序情况下相同的连通分支去重计数.
+
+**例 1.1** ( 错排计数 ) ：考虑 $n$ 元错排 ( 无不动点的置换 ) 计数. 一个 $n$ 元置换可以唯一分解为不动点集合与其余元素上的错排 , 而置换的 EGF 是 $\sum n! \frac{x^n}{n!}=\frac{1}{1-x}$ , 因此错排的 EGF 满足 $D(x)=\frac{e^{-x}}{1-x}$ , 展开乘积$$\left(\sum_{i=0}^{\infty}\frac{(-1)^i}{i!}x^i\right)\left(\sum_{j=0}^{\infty}x^j\right)=\sum_{n=0}^{\infty}\left(\sum_{i=0}^{n}\frac{(-1)^i}{i!}\right)x^n$$就得到经典的错排公式 $D_n=n!\sum_{i=0}^{n}\frac{(-1)^i}{i!}$ .
+
+从上述复合公式的角度考虑也可以得到上式: 错排由长度 $k\geqslant 2$ 的循环拼成, 而 $\geqslant 2$ 循环的 EGF 为 $-\ln(1-x)-x$ , 因此错排的 EGF 是 $e^{-\ln(1-x)-x}=\frac{e^{-x}}{1-x}$ .
+
+**例 1.2** ( 第二类斯特林数和贝尔数 ) ：回忆第二类斯特林数 $S(n,k)$ 是将将 $\{1, \dots, n\}$ 划分为 $k$ 个非空无序子集的方案数. 将一个集合划分为一个非空块的EGF是 $\sum_{i=1}^\infty \frac{x^i}{i!}=e^x-1$ , 从而 $S(n,k)$ 的 EGF 是 $\frac{(e^x-1)^k}{k!}$ , 除以 $k!$ 是因为不同块间是无序的.
+
+将 $[n]$ 划分为任意多非空块的方案数则是贝尔数 $B_n$ , 直接考虑指数公式得到EGF $e^{e^x-1}$ , 提取系数 $B_n$：
+
+$$
+\begin{aligned}
+B(x)&=e^{-1}e^{e^x}=\frac1e\sum_{k=0}^{\infty}\frac{(e^x)^k}{k!}\\
+&=\frac1e\sum_{k=0}^{\infty}\frac1{k!}\sum_{n=0}^{\infty}\frac{(kx)^n}{n!}\\
+&=\sum_{n=0}^{\infty}\frac{x^n}{n!}\left(\frac1e\sum_{k=0}^{\infty}\frac{k^n}{k!}\right).
+\end{aligned}
+$$
+
+得到 Dobinski 公式：$$B_n=\frac1e\sum_{k=0}^{\infty}\frac{k^n}{k!}$$
+
 传统讲法里，你会不断碰到两个很别扭的问题：
 1. **为什么 EGF 的乘法、复合、求导总能“碰巧”对应组合结构的拼接、分块套娃、标出顶点？** 每次都要重新手算二项式系数 $\binom{n}{k}$ 或分块系数；
 2. **标号计数和无标号计数是彻底割裂的**——尤其是到了**复合**（先分块、每块装一个 $G$-结构、再在块的集合上装一个 $F$-结构）时，EGF 满足 $(F\circ G)(z) = F(G(z))$，但无标号的 OGF **完全不满足** $\widetilde{F\circ G}(z) = \widetilde{F}(\widetilde{G}(z))$！  
@@ -36,8 +69,8 @@ category: miscellaneous/inbox/unclassified
 
 **自然想法**：
 什么叫“一类组合结构”（比如图、树、置换、集合划分）？
-- 给任意一个有限集 $X$（当作标号集），都能说出“$X$ 上所有该类结构的集合” $F[X]$；
-- 并且“标号的具体名字不重要”：只要给定一个重新贴标签的双射 $\sigma: X \xrightarrow{\sim} Y$，就应该自然诱导一个把 $X$ 上结构搬运成 $Y$ 上结构的双射 $F[\sigma]: F[X] \xrightarrow{\sim} F[Y]$，且满足两次重标等于复合重标（$F[\sigma\circ\tau] = F[\sigma]\circ F[\tau]$，$F[\operatorname{id}] = \operatorname{id}$）。
+- 给任意一个有限集 $X$（当作标号集），都能说出“$X$ 上所有该类结构的集合” $F[{X}]$；
+- 并且“标号的具体名字不重要”：只要给定一个重新贴标签的双射 $\sigma: X \xrightarrow{\sim} Y$，就应该自然诱导一个把 $X$ 上结构搬运成 $Y$ 上结构的双射 $F[\sigma]: F[{X}] \xrightarrow{\sim} F[Y]$，且满足两次重标等于复合重标（$F[\sigma\circ\tau] = F[\sigma]\circ F[\tau]$，$F[\operatorname{id}] = \operatorname{id}$）。
 
 用范畴论一句话说完，一个 **combinatorial species** 就是一个函子：
 $$F : \mathrm{FinSet}^{\times} \longrightarrow \mathrm{FinSet}^{\times}$$
@@ -79,8 +112,8 @@ $$Z_F(z_1, z_2, \ldots) \;:=\; \sum_{n=0}^{\infty} \frac{1}{n!} \sum_{\sigma \in
 1. **和 $F + G$**（不交并）：底集 $X$ 上要么放一个 $F$-结构，要么放一个 $G$-结构；
 2. **积 $F \cdot G$**（有序二分）：把 $X$ 拆成有序两半 $X = X_1 \amalg X_2$，左边放 $F$、右边放 $G$；
 3. **复合 $F \circ G$**（分块套娃，要求 $G[\varnothing] = \varnothing$）：把 $X$ 划分成若干非空块，每块上放一个 $G$-结构，再在“块的集合”上放一个 $F$-结构；
-4. **求导 $F'$**（加一个无标号虚拟点 $*$）：$F'[X] := F[X \amalg \{*\}]$；
-5. **打点 $F^\bullet$**（标出一个根元素）：$F^\bullet[X] := F[X] \times X$（显然同构于 $Z \cdot F'$：先从 $X$ 中挑一个点当根，再把剩下的点加上虚拟点 $*$ 还原成 $X$ 上放 $F$）。
+4. **求导 $F'$**（加一个无标号虚拟点 $*$）：$F'[{X}] := F[X \amalg \{*\}]$；
+5. **打点 $F^\bullet$**（标出一个根元素）：$F^\bullet[{X}] := F[{X}] \times X$（显然同构于 $Z \cdot F'$：先从 $X$ 中挑一个点当根，再把剩下的点加上虚拟点 $*$ 还原成 $X$ 上放 $F$）。
 
 **全套理论的核心奇迹**：母级数映射 $F \longmapsto Z_F(z_1, z_2, \dots)$ 对这五种构造**完全封闭**，变成一套极干净的微积分法则：
 
@@ -96,7 +129,7 @@ $$Z_F(z_1, z_2, \ldots) \;:=\; \sum_{n=0}^{\infty} \frac{1}{n!} \sum_{\sigma \in
 - **为什么复合对应 plethystic 代入 $z_k \mapsto Z_G(z_k, z_{2k}, z_{3k}, \dots)$？**  
   因为当外层置换 $\bar{\sigma}$ 把 $k$ 个块轮换成一个 **$k$-循环** $B_1 \to B_2 \to \dots \to B_k \to B_1$ 时，第一块 $B_1$ 上的 $G$-结构只需被 $\sigma^k|_{B_1}$ 固定（其余 $k-1$ 块随之唯一确定）；而 $\sigma^k|_{B_1}$ 里的每一个 **$r$-循环**，在原集合 $B_1 \amalg \dots \amalg B_k$ 上被 $\sigma$ 展开后，正好变成一个长度为 **$kr$** 的循环！所以代表 $k$-循环块的变量 $z_k$，必须替换成“把 $z_r$ 全改成 $z_{kr}$ 后的 $Z_G$”！
 - **为什么求导 $F'$ 对应 $\frac{\partial}{\partial z_1}$？**  
-  因为 $F'[X] = F[X \amalg \{*\}]$ 里，置换 $\sigma$ 必须固定那个额外点 $*$，所以 $*$ 就是 $\sigma$ 的一个 **$1$-循环**！反过来看，从 $F[n+1]$ 的任意一个 $\widetilde{\sigma}$-不动结构里挑一个 $1$-循环删掉当作 $*$，恰好有 $t_1(\widetilde{\sigma})$ 种挑法，并把 $z_1^{t_1}$ 降成 $z_1^{t_1 - 1}$——这就是 $\frac{\partial}{\partial z_1}$！
+  因为 $F'[{X}] = F[X \amalg \{*\}]$ 里，置换 $\sigma$ 必须固定那个额外点 $*$，所以 $*$ 就是 $\sigma$ 的一个 **$1$-循环**！反过来看，从 $F[n+1]$ 的任意一个 $\widetilde{\sigma}$-不动结构里挑一个 $1$-循环删掉当作 $*$，恰好有 $t_1(\widetilde{\sigma})$ 种挑法，并把 $z_1^{t_1}$ 降成 $z_1^{t_1 - 1}$——这就是 $\frac{\partial}{\partial z_1}$！
 
 ---
 
@@ -134,8 +167,8 @@ $$Z_F(z_1, z_2, \ldots) \;=\; \sum_{n=0}^{\infty} \sum_{\lambda \vdash n} \frac{
 |---|---|---|---|---|---|
 | $O,\ I$（即 $1$） | 空物种 / 空集指示 | $0,\ 1$ | $0,\ 1$ | $0,\ 1$ | 平凡 |
 | $Z$ | 单元素集 | $z$ | $z$ | $z_1$ | 只有 $n=1$ |
-| $E$ | 集合 $E[X]=\{X\}$ | $e^z$ | $\frac{1}{1-z}$ | $\exp\!\left(\sum_{k \ge 1} \frac{z_k}{k}\right)$ | 恒有 $|E[n]^\sigma|=1$，各 $t_k$ 独立求和 $\sum \frac{(z_k/k)^{t_k}}{t_k!}$ |
-| $\varepsilon = E^\bullet$ | 元素 $\varepsilon[X]=X$ | $ze^z$ | $\frac{z}{1-z}$ | $z_1 \exp\!\left(\sum_{k \ge 1} \frac{z_k}{k}\right)$ | $|\varepsilon[n]^\sigma| = t_1(\sigma)$，即 $z_1 \frac{\partial}{\partial z_1} Z_E$ |
+| $E$ | 集合 $E[{X}]=\{X\}$ | $e^z$ | $\frac{1}{1-z}$ | $\exp\!\left(\sum_{k \ge 1} \frac{z_k}{k}\right)$ | 恒有 $|E[n]^\sigma|=1$，各 $t_k$ 独立求和 $\sum \frac{(z_k/k)^{t_k}}{t_k!}$ |
+| $\varepsilon = E^\bullet$ | 元素 $\varepsilon[{X}]=X$ | $ze^z$ | $\frac{z}{1-z}$ | $z_1 \exp\!\left(\sum_{k \ge 1} \frac{z_k}{k}\right)$ | $|\varepsilon[n]^\sigma| = t_1(\sigma)$，即 $z_1 \frac{\partial}{\partial z_1} Z_E$ |
 | $\mathrm{Lin}$ | 线序 | $\frac{1}{1-z}$ | $\frac{1}{1-z}$ | $\frac{1}{1-z_1}$ | 线序**刚性**（仅 $\sigma=\operatorname{id}$ 固定，$n!$ 消掉） |
 | $\mathrm{Perm}$ | 置换 | $\frac{1}{1-z}$ | $\prod_{k \ge 1}\frac{1}{1-z^k}$ | $\prod_{k \ge 1} \frac{1}{1-z_k}$ | $S_n$ 共轭作用，不动点即中心化子，分子分母约成 $1$！ |
 | $\mathrm{Cyc}$ | 循环序（$n \ge 1$） | $-\ln(1-z)$ | $\frac{z}{1-z}$ | $\sum_{m \ge 1} \frac{\varphi(m)}{m}\ln\frac{1}{1-z_m}$ | **讲义未算，见下文 3 行推导！** |
@@ -156,9 +189,9 @@ $$Z_F(z_1, z_2, \ldots) \;=\; \sum_{n=0}^{\infty} \sum_{\lambda \vdash n} \frac{
 
 ### 0. 先纠正讲义定义 8.16 的一个小严谨度问题
 讲义 [combinatorics-course-notes-08.md](file:///D:/Vibe%20Coding/Blog/Hexo/site/content/articles/combinatorics-course-notes-08/combinatorics-course-notes-08.md#L231-L239) 把复合写成“遍历从 $X$ 到某个集合 $Y$ 的所有满射 $f: X \twoheadrightarrow Y$”。如果字面遍历所有满射和所有目标集 $Y$，不仅不是集合，即使固定 $Y$ 也会把同一个分块按 $\operatorname{Aut}(Y)$ 重复计数。  
-标准且完全无歧义的定义是**遍历 $X$ 的所有集合划分 $\pi \in \mathrm{Par}[X]$**（即由非空两两不交子集组成的集合族，其并为 $X$）：
-$$(F \circ G)[X] \;:=\; \coprod_{\pi \in \mathrm{Par}[X]} F[\pi] \times \prod_{B \in \pi} G[B]$$
-（这也一眼解释了为什么必须假设 **$G[\varnothing] = \varnothing$**：划分 $\pi$ 中的块都非空；若允许空块，同一个 $X$ 上就可以塞入任意多个空块，$(F\circ G)[X]$ 会变成无限集，对应形式幂级数复合 $F(G(z))$ 要求 $G(0) = 0$。）
+标准且完全无歧义的定义是**遍历 $X$ 的所有集合划分 $\pi \in \mathrm{Par}[{X}]$**（即由非空两两不交子集组成的集合族，其并为 $X$）：
+$$(F \circ G)[{X}] \;:=\; \coprod_{\pi \in \mathrm{Par}[{X}]} F[\pi] \times \prod_{B \in \pi} G[B]$$
+（这也一眼解释了为什么必须假设 **$G[\varnothing] = \varnothing$**：划分 $\pi$ 中的块都非空；若允许空块，同一个 $X$ 上就可以塞入任意多个空块，$(F\circ G)[{X}]$ 会变成无限集，对应形式幂级数复合 $F(G(z))$ 要求 $G(0) = 0$。）
 
 ### 1. 拆开黑盒一：定理 8.21（$Z_{F\cdot G} = Z_F \cdot Z_G$）的 3 行严格证明
 对 $\sigma \in S_n$，$(F \cdot G)[n]$ 中被 $\sigma$ 固定的结构，就是一个满足**$\sigma(X_1)=X_1$ 且 $\sigma(X_2)=X_2$** 的有序拆分 $[n] = X_1 \amalg X_2$，配上一个 $\sigma|_{X_1}$-不动 $F$-结构和一个 $\sigma|_{X_2}$-不动 $G$-结构。  
@@ -242,7 +275,7 @@ $$Z_{F^\bullet} = Z_Z \cdot Z_{F'} = z_1 \frac{\partial}{\partial z_1} Z_F$$
    不要去硬解 $\mathrm{Tree}^\bullet$，改去数**双根树（脊椎动物）** $\mathrm{Tree}^{\bullet\bullet}$（在一棵树上独立选一个起点和一个终点，允许重合，所以 $|\mathrm{Tree}^{\bullet\bullet}[n]| = n^2 |\mathrm{Tree}[n]|$）：
    - **一边看双根树**：起点到终点之间有唯一一条有向路径（构成一个**线序**），路径上每个点各挂着一棵有根树 $\implies$
      $$\mathrm{Tree}^{\bullet\bullet} \;\cong\; \mathrm{Lin} \circ \mathrm{Tree}^\bullet$$
-   - **另一边看自映射 $\mathrm{End}[X] = \{f: X \to X\}$**：任何有限集上的自映射 $f$，不断迭代必然掉进若干有向环里——精确地说，令最终像 $\operatorname{eim}(f) := \bigcap_{n \ge 1} \operatorname{im}(f^n)$，则 $f|_{\operatorname{eim}(f)}$ 是 $\operatorname{eim}(f)$ 上的一个**置换**，而剩余所有点沿着 $f$ 的有向边指向各自落入的周期点，构成挂在 $\operatorname{eim}(f)$ 每个点上的有根树森林 $\implies$
+   - **另一边看自映射 $\mathrm{End}[{X}] = \{f: X \to X\}$**：任何有限集上的自映射 $f$，不断迭代必然掉进若干有向环里——精确地说，令最终像 $\operatorname{eim}(f) := \bigcap_{n \ge 1} \operatorname{im}(f^n)$，则 $f|_{\operatorname{eim}(f)}$ 是 $\operatorname{eim}(f)$ 上的一个**置换**，而剩余所有点沿着 $f$ 的有向边指向各自落入的周期点，构成挂在 $\operatorname{eim}(f)$ 每个点上的有根树森林 $\implies$
      $$\mathrm{End} \;\cong\; \mathrm{Perm} \circ \mathrm{Tree}^\bullet$$
 
 3. **一步收官（以及直接出双射！）**：  
@@ -255,7 +288,7 @@ $$Z_{F^\bullet} = Z_Z \cdot Z_{F'} = z_1 \frac{\partial}{\partial z_1} Z_F$$
 
 ### 顺手汇总讲义原文中值得注意的 3 处小细节
 
-1. **[第 8 讲 L234-L239](file:///D:/Vibe%20Coding/Blog/Hexo/site/content/articles/combinatorics-course-notes-08/combinatorics-course-notes-08.md#L234-L239)**：定义 8.16 的复合写作 $\coprod_{f: X \twoheadrightarrow Y}$，严格应改为遍历集合划分 $\coprod_{\pi \in \mathrm{Par}[X]} F[\pi] \times \prod_{B \in \pi} G[B]$，避免对 $Y$ 重标造成重复计数。
+1. **[第 8 讲 L234-L239](file:///D:/Vibe%20Coding/Blog/Hexo/site/content/articles/combinatorics-course-notes-08/combinatorics-course-notes-08.md#L234-L239)**：定义 8.16 的复合写作 $\coprod_{f: X \twoheadrightarrow Y}$，严格应改为遍历集合划分 $\coprod_{\pi \in \mathrm{Par}[{X}]} F[\pi] \times \prod_{B \in \pi} G[B]$，避免对 $Y$ 重标造成重复计数。
 2. **[第 8 讲 L181/L279 vs L132](file:///D:/Vibe%20Coding/Blog/Hexo/site/content/articles/combinatorics-course-notes-08/combinatorics-course-notes-08.md#L132)**：前文把空集指示物种记作 $I$，后文例 8.9、例 8.22 又直接记作 $1$，其实指同一个物种（$1 = I$）；另外 [L395-L396](file:///D:/Vibe%20Coding/Blog/Hexo/site/content/articles/combinatorics-course-notes-08/combinatorics-course-notes-08.md#L395-L396) 的 $\mathrm{Par}_{\mathrm{conn}}, \mathrm{Perm}_{\mathrm{conn}}$ 与上文 $\mathrm{Graph}^{\mathrm{conn}}$ 上下标写法略有不统一。
 3. **第 7 讲与第 8 讲的隐藏衔接**：第 7 讲 §7.1 刚讲完偏序集上的莫比乌斯反演，第 8 讲定理 8.30 的无标号指数公式 $\log \widetilde{F}(z) = \sum_{k \ge 1} \frac{1}{k}\widetilde{F^{\mathrm{conn}}}(z^k)$（把两边写成系数关系 $[z^n]\log \widetilde{F}(z) = \frac{1}{n}\sum_{d \mid n} d\,[z^d]\widetilde{F^{\mathrm{conn}}}(z)$）反解出 $\widetilde{F^{\mathrm{conn}}}$ 正好要用**数论莫比乌斯反演**——这把第 7 讲前半截和第 8 讲彻底串成一条线！
 

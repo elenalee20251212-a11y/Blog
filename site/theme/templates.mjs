@@ -1,9 +1,37 @@
+/**
+ * @fileoverview 独立静态站点 HTML 模板渲染器与主题静态资产输出（依赖图第 4 层）。
+ *
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ *
+ * 本模块作为固定边界的黑盒模块对外只暴露唯一接口 `createTheme`：
+ * - 统一渲染首页、文章页、一至三级分类页、标签页与 404 页；
+ * - 所有分类链接统一调用 `core/model.mjs` 的 `categoryRoute()` 生成，严禁手工拼接 `/categories/.../`；
+ * - 文章主标题渲染编译器生成的 `compiled.titleHtml`（支持 `$...$` 公式），`<title>` 保持纯文本；
+ * - 顶部路径栏使用清晰语义命名（`.top-path-bar`），移除首页被隐藏的无用副标题，
+ *   并在 `960px–1199px` 无目录页面标记 `no-toc` 避免出现 44px 空白条、空分类树时自动回退首页结构区；
+ * - 输出 `style.css`、`client.js` 与第 1 层共用分词器 `search-tokenizer.mjs`（缺失任一文件直接报错），
+ *   浏览器端以标准 ES Module 加载 `client.js`。
+ */
 import fs from 'node:fs'
 import path from 'node:path'
-import { withBasePath } from '../core/model.mjs'
+import { categoryRoute, withBasePath } from '../core/model.mjs'
+
+// ============================================================================
+// 1. 共享常量与基础组件渲染辅助
+// 保障功能：HTML 转义、左侧分类树、顶部路径栏、右侧文章目录与整页骨架渲染。
+// 最后修改：第 115 轮对话（2026-12-22 05:37）
+// ============================================================================
 
 const THEME_DIR = import.meta.dirname
+const TOKENIZER_SRC = path.resolve(THEME_DIR, '..', 'core', 'search-tokenizer.mjs')
 
+const CARET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>'
+const SEARCH_SVG = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>'
+
+/**
+ * 内部辅助：转义 HTML 特殊字符，防止标题或配置文本破坏页面结构。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
 function escapeHtml(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -13,9 +41,10 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;')
 }
 
-const CARET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>'
-const SEARCH_SVG = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>'
-
+/**
+ * 内部辅助：渲染左侧常驻全站分类与文章树（自动展开当前页面所在整条父级链）。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
 function renderSidebarTree(roots, activeRoute, basePath) {
   const renderNode = (node, level) => {
     const childHtml = []
@@ -24,13 +53,17 @@ function renderSidebarTree(roots, activeRoute, basePath) {
     for (const child of node.children) {
       const rendered = renderNode(child, level + 1)
       childHtml.push(rendered.html)
-      if (rendered.active || rendered.hasActive) hasActiveDescendant = true
+      if (rendered.active || rendered.hasActive) {
+        hasActiveDescendant = true
+      }
     }
 
     if (node.depth === 3) {
       for (const article of node.articles) {
         const isCurrent = article.route === activeRoute
-        if (isCurrent) hasActiveDescendant = true
+        if (isCurrent) {
+          hasActiveDescendant = true
+        }
         childHtml.push(
           `<li class="sidebar-node level-3${isCurrent ? ' is-active' : ''}">`
           + `<div class="sidebar-row">`
@@ -42,7 +75,6 @@ function renderSidebarTree(roots, activeRoute, basePath) {
 
     const isActive = node.route === activeRoute
     const hasChildren = childHtml.length > 0
-    // 默认折叠未激活分支；当前页面所在整条父级链自动展开，深层地址直达与刷新均保持一致。
     const collapsed = hasChildren && !isActive && !hasActiveDescendant
     const classes = [
       'sidebar-node',
@@ -72,20 +104,32 @@ function renderSidebarTree(roots, activeRoute, basePath) {
     .join('')
 }
 
-function renderBreadcrumbs(crumbs, basePath) {
-  if (!crumbs || crumbs.length <= 1) return ''
-  const parts = crumbs.map((crumb, idx) => {
-    const sep = idx ? '<span class="breadcrumb-separator" aria-hidden="true">/</span>' : ''
-    if (idx < crumbs.length - 1) {
-      return `${sep}<a href="${escapeHtml(withBasePath(crumb.route, basePath))}">${escapeHtml(crumb.title)}</a>`
+/**
+ * 内部辅助：渲染文章页与分类页正文上方的顶部路径栏。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
+function renderTopPathBar(items, basePath) {
+  if (!items || items.length <= 1) {
+    return ''
+  }
+  const parts = items.map((item, idx) => {
+    const sep = idx ? '<span class="path-bar-separator" aria-hidden="true">/</span>' : ''
+    if (idx < items.length - 1) {
+      return `${sep}<a href="${escapeHtml(withBasePath(item.route, basePath))}">${escapeHtml(item.title)}</a>`
     }
-    return `${sep}<span aria-current="page">${escapeHtml(crumb.title)}</span>`
+    return `${sep}<span aria-current="page">${escapeHtml(item.title)}</span>`
   })
-  return `<nav class="blog-breadcrumbs" aria-label="当前位置">${parts.join('')}</nav>`
+  return `<nav class="top-path-bar" aria-label="当前位置">${parts.join('')}</nav>`
 }
 
+/**
+ * 内部辅助：渲染右侧或移动端弹层内的文章目录列表。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
 function renderOutlineList(toc, { withMarker = false } = {}) {
-  if (!toc || !toc.length) return ''
+  if (!toc || !toc.length) {
+    return ''
+  }
   const items = toc.map((item) =>
     `<li class="outline-item level-${item.level}">`
     + `<a class="outline-link" href="#${encodeURIComponent(item.id)}">${item.html}</a>`
@@ -95,6 +139,10 @@ function renderOutlineList(toc, { withMarker = false } = {}) {
   return `<div class="doc-aside-outline">${marker}<div class="outline-title">本文目录</div><ul class="outline-list">${items}</ul></div>`
 }
 
+/**
+ * 内部辅助：渲染全站统一的 HTML 页面骨架（含顶栏、三栏阅读区、搜索弹窗与 ES Module 前端脚本）。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
 function renderPageShell({
   model,
   basePath,
@@ -113,7 +161,7 @@ function renderPageShell({
 }) {
   const site = model.site
   const brand = site.brand ?? {}
-  const defaultCategoryRoute = model.categoryRoots[0]?.route ?? '/categories/'
+  const defaultCategoryRoute = model.categoryRoots[0]?.route ?? '/#structure'
   const brandImage = String(brand.image ?? '').trim()
   const brandMarkup = brandImage
     ? `<img class="site-brand-logo" src="${escapeHtml(withBasePath(brandImage, basePath))}" alt="${escapeHtml(brand.imageAlt || site.title)}"><span>${escapeHtml(site.title)}</span>`
@@ -125,6 +173,12 @@ function renderPageShell({
   const bodySection = wrapInVpDoc
     ? `<div class="vp-doc">${docBody}</div>`
     : docBody
+
+  const shellClasses = [
+    'site-shell',
+    isHome ? 'is-home-shell' : '',
+    hasToc ? 'has-toc' : 'no-toc'
+  ].filter(Boolean).join(' ')
 
   return `<!doctype html>
 <html lang="zh-CN" data-base-path="${escapeHtml(basePath)}"${liveReload ? ' data-live-reload="true"' : ''}>
@@ -165,7 +219,7 @@ function renderPageShell({
     </div>
   </header>
 
-  <div class="site-shell${isHome ? ' is-home-shell' : ''}">
+  <div class="${shellClasses}">
     ${showSidebar ? `
     <div class="mobile-local-nav">
       <button type="button" class="mobile-local-btn" data-action="toggle-sidebar">☰ 全部分类</button>
@@ -199,13 +253,28 @@ function renderPageShell({
   </div>
 
   <script src="${escapeHtml(withBasePath('assets/minisearch.js', basePath))}" defer></script>
-  <script src="${escapeHtml(withBasePath('assets/client.js', basePath))}" defer></script>
+  <script type="module" src="${escapeHtml(withBasePath('assets/client.js', basePath))}"></script>
 </body>
 </html>`
 }
 
+// ============================================================================
+// 2. 主题工厂接口（渲染五类页面与输出主题静态资产）
+// 保障功能：所有分类链接经 `categoryRoute()` 编码、文章主标题支持公式 HTML、
+// 输出 `style.css`/`client.js`/`search-tokenizer.mjs` 且缺失时报错。
+// 最后修改：第 115 轮对话（2026-12-22 05:37）
+// ============================================================================
+
+/**
+ * 创建完整静态博客主题渲染器实例。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
 export function createTheme() {
   return {
+    /**
+     * 渲染首页（主视觉 + Structure 分类树 + Recent changes 最近更新）。
+     * 最后修改：第 115 轮对话（2026-12-22 05:37）
+     */
     renderHome({ model, basePath, liveReload }) {
       const site = model.site
       const brand = site.brand ?? {}
@@ -255,11 +324,11 @@ export function createTheme() {
           <a class="home-down" href="#structure" aria-label="查看分类结构">↓</a>
         </section>
         <section id="structure" class="home-structure" aria-labelledby="structure-title">
-          <header class="home-section-heading"><h2 id="structure-title">Structure</h2><p>领域 / 主题 / 系列</p></header>
+          <header class="home-section-heading"><h2 id="structure-title">Structure</h2></header>
           ${structureHtml}
         </section>
         <section class="home-recent" aria-labelledby="recent-title">
-          <header class="home-section-heading"><h2 id="recent-title">Recent changes</h2><p>最近更新</p></header>
+          <header class="home-section-heading"><h2 id="recent-title">Recent changes</h2></header>
           <ol>${recentHtml}</ol>
         </section>
       </div>`
@@ -279,10 +348,14 @@ export function createTheme() {
       })
     },
 
+    /**
+     * 渲染单篇已发布文章页（支持主标题公式 HTML、顶部路径栏、标签、同系列上下篇与右侧目录）。
+     * 最后修改：第 115 轮对话（2026-12-22 05:37）
+     */
     renderArticle({ model, basePath, liveReload, article, category, prev, next, compiled }) {
-      const crumbs = [
+      const pathItems = [
         { title: '首页', route: '/' },
-        ...(category?.lineage ?? []).map((item) => ({ title: item.title, route: `/categories/${item.path}/` })),
+        ...(category?.lineage ?? []).map((item) => ({ title: item.title, route: categoryRoute(item.path) })),
         { title: article.title, route: article.route }
       ]
       const tagsHtml = article.tags.length
@@ -300,8 +373,8 @@ export function createTheme() {
           + `</nav>`
         : ''
 
-      const docBefore = `${renderBreadcrumbs(crumbs, basePath)}`
-        + `<h1 class="article-title">${escapeHtml(article.title)}</h1>`
+      const docBefore = `${renderTopPathBar(pathItems, basePath)}`
+        + `<h1 class="article-title">${compiled?.titleHtml || escapeHtml(article.title)}</h1>`
         + metaHtml
 
       return renderPageShell({
@@ -319,10 +392,14 @@ export function createTheme() {
       })
     },
 
+    /**
+     * 渲染一至三级分类页（顶部路径栏使用 `categoryRoute()`，三级系列页支持文章清单与右侧目录）。
+     * 最后修改：第 115 轮对话（2026-12-22 05:37）
+     */
     renderCategory({ model, basePath, liveReload, category, compiled }) {
-      const crumbs = [
+      const pathItems = [
         { title: '首页', route: '/' },
-        ...category.lineage.map((item) => ({ title: item.title, route: `/categories/${item.path}/` }))
+        ...category.lineage.map((item) => ({ title: item.title, route: categoryRoute(item.path) }))
       ]
       const label = category.depth === 1 ? '二级主题' : category.depth === 2 ? '三级系列' : '系列文章'
       const meta = category.children.length
@@ -375,16 +452,22 @@ export function createTheme() {
         showSidebar: true,
         isWide: category.depth <= 2,
         toc: categoryToc,
-        docBefore: renderBreadcrumbs(crumbs, basePath),
+        docBefore: renderTopPathBar(pathItems, basePath),
         docBody: `<h1 class="category-title">${escapeHtml(category.title)}</h1>${compiled?.html ?? ''}`,
         docAfter: categoryIndexHtml
       })
     },
 
+    /**
+     * 渲染全站标签筛选页。
+     * 最后修改：第 115 轮对话（2026-12-22 05:37）
+     */
     renderTags({ model, basePath, liveReload }) {
       const counts = new Map()
       for (const article of model.publishedArticles) {
-        for (const tag of article.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+        for (const tag of article.tags) {
+          counts.set(tag, (counts.get(tag) ?? 0) + 1)
+        }
       }
       const sortedTags = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh-CN'))
       const buttons = [
@@ -414,11 +497,15 @@ export function createTheme() {
         navActive: 'tags',
         showSidebar: true,
         isWide: true,
-        docBody: `<h1>标签</h1><p>标签是分类树之外的横向索引；选择标签即可筛选文章。</p>`,
+        docBody: '<h1>标签</h1><p>标签是分类树之外的横向索引；选择标签即可筛选文章。</p>',
         docAfter
       })
     },
 
+    /**
+     * 渲染 404 页面。
+     * 最后修改：第 115 轮对话（2026-12-22 05:37）
+     */
     renderNotFound({ model, basePath, liveReload }) {
       const contentHtml = `<h1>页面不存在</h1><p>找不到请求的页面。<a href="${escapeHtml(withBasePath('/', basePath))}">返回首页</a></p>`
       return renderPageShell({
@@ -433,16 +520,22 @@ export function createTheme() {
       })
     },
 
+    /**
+     * 将主题样式、前端交互模块脚本与共用搜索分词模块输出到 `assets/` 目录（缺失任一文件立即报错）。
+     * 最后修改：第 115 轮对话（2026-12-22 05:37）
+     */
     writeThemeAssets(assetsDir) {
       fs.mkdirSync(assetsDir, { recursive: true })
       const files = [
         { src: path.join(THEME_DIR, 'style.css'), dest: path.join(assetsDir, 'style.css') },
         { src: path.join(THEME_DIR, 'client.js'), dest: path.join(assetsDir, 'client.js') },
-        { src: path.resolve(THEME_DIR, '..', 'node_modules', 'minisearch', 'dist', 'umd', 'index.js'), dest: path.join(assetsDir, 'minisearch.js') }
+        { src: TOKENIZER_SRC, dest: path.join(assetsDir, 'search-tokenizer.mjs') }
       ]
       const written = []
       for (const { src, dest } of files) {
-        if (!fs.existsSync(src)) continue
+        if (!fs.existsSync(src)) {
+          throw new Error(`缺少必需的主题资产文件：${src}`)
+        }
         const bytes = fs.readFileSync(src)
         if (!fs.existsSync(dest) || !fs.readFileSync(dest).equals(bytes)) {
           fs.writeFileSync(dest, bytes)

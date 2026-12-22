@@ -1,7 +1,7 @@
 /**
  * @fileoverview 站点路径约定、名称与网址编码规则、配置/分类树/文章数据模型加载及三级内容校验。
  *
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  *
  * 本模块位于依赖图第 2 层（仅依赖第 1 层 `fs-safe.mjs`、`markdown-scan.mjs` 与第三方 YAML/Frontmatter 解析库），
  * 作为固定边界的黑盒模块向上层提供以下 4 组对外接口：
@@ -17,7 +17,7 @@
  * - 严格执行三级错误分级：一级阻断（配置/YAML/重名/非法标识/已发布缺必填或排序冲突/本地资源大小写不符）、
  *   二级单篇警告（已发布文章或分类缺失本地资源、正文相对链接越出 `content/`、空三级系列）、
  *   三级草稿隔离（未写完草稿只出 `[草稿]` 警告，绝不阻断公开构建）；
- * - 公开范围统一经由 `isPublished(article)` 判定；草稿不参与同系列 `order` 查重；全流程严格只读，零磁盘写入。
+ * - 公开范围统一经由 `isPublished(article)` 判定；草稿不参与同系列 `order` 查重；全流程严格只读，零磁盘写入（`loadSiteModel` 的 `allowVirtualCategories` 仅在内存中为本地预览补建临时分类，绝不写盘）。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
  * - `fs.readdirSync` 目录项缓存与逐段大小写及普通文件核对算法；
@@ -363,7 +363,7 @@ export function parseArticleRoute(rawUrl, basePath = '/') {
 
 /**
  * 从站内分类网址反解出分类路径（如 `'math/alg/s1'`），复用第 1 层 `splitRouteSegments` 保持逐段编解码完全一致。
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  *
  * @param {string} rawUrl 网址。
  * @param {string} [basePath='/'] 站点子路径前缀。
@@ -825,21 +825,124 @@ function compareArticlesByDateDesc(a, b) {
 }
 
 /**
+ * 内部辅助：在严格只读本地预览模式下，仅在内存中为已发布文章使用但尚未写入 `category-tree.yml` 的合法三级分类补建临时节点（绝不写盘）。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
+function buildInMemoryPreviewTree(rawTree, articles) {
+  const cloned = Array.isArray(rawTree) ? structuredClone(rawTree) : []
+  const usedFoldedIds = new Map()
+  const collectIds = (items, prefix = '') => {
+    if (!Array.isArray(items)) {
+      return
+    }
+    for (const item of items) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        continue
+      }
+      const id = String(item.id ?? '').trim()
+      if (!id) {
+        continue
+      }
+      const curPath = prefix ? `${prefix}/${id}` : id
+      usedFoldedIds.set(foldKey(id), curPath)
+      if (Array.isArray(item.children)) {
+        collectIds(item.children, curPath)
+      }
+    }
+  }
+  collectIds(cloned)
+
+  const virtualCategories = []
+  const seenVirtual = new Set()
+  for (const article of articles) {
+    if (!article.published || !article.categoryPath) {
+      continue
+    }
+    const parts = article.categoryPath.split('/').filter(Boolean)
+    if (parts.length !== 3 || parts.some((seg) => Boolean(validateCategoryId(seg)))) {
+      continue
+    }
+    if (new Set(parts.map((seg) => foldKey(seg))).size !== 3) {
+      continue
+    }
+    const [p1, p2, p3] = parts
+    const pathsToCheck = [
+      { id: p1, full: p1 },
+      { id: p2, full: `${p1}/${p2}` },
+      { id: p3, full: `${p1}/${p2}/${p3}` }
+    ]
+    let hasConflict = false
+    for (const item of pathsToCheck) {
+      const existingPath = usedFoldedIds.get(foldKey(item.id))
+      if (existingPath && existingPath !== item.full) {
+        hasConflict = true
+        break
+      }
+    }
+    if (hasConflict) {
+      continue
+    }
+
+    let createdAny = false
+    let n1 = cloned.find((item) => item && item.id === p1)
+    if (!n1) {
+      n1 = { id: p1, title: p1, children: [] }
+      cloned.push(n1)
+      usedFoldedIds.set(foldKey(p1), p1)
+      createdAny = true
+    }
+    if (!Array.isArray(n1.children)) {
+      n1.children = []
+    }
+
+    let n2 = n1.children.find((item) => item && item.id === p2)
+    if (!n2) {
+      n2 = { id: p2, title: p2, children: [] }
+      n1.children.push(n2)
+      usedFoldedIds.set(foldKey(p2), `${p1}/${p2}`)
+      createdAny = true
+    }
+    if (!Array.isArray(n2.children)) {
+      n2.children = []
+    }
+
+    let n3 = n2.children.find((item) => item && item.id === p3)
+    if (!n3) {
+      n3 = { id: p3, title: p3 }
+      n2.children.push(n3)
+      usedFoldedIds.set(foldKey(p3), `${p1}/${p2}/${p3}`)
+      createdAny = true
+    }
+    if (createdAny && !seenVirtual.has(article.categoryPath)) {
+      seenVirtual.add(article.categoryPath)
+      virtualCategories.push(article.categoryPath)
+    }
+  }
+  return { tree: cloned, virtualCategories }
+}
+
+/**
  * 加载完整的只读站点数据模型（站点配置、三级分类树、分类介绍、全部文章及已发布/草稿索引）。
- * 任何 YAML 或 frontmatter 语法错误均会附带准确文件路径抛出。
- * 最后修改：第 106 轮对话（2026-12-18 02:46）
+ * 任何 YAML 或 frontmatter 语法错误均会附带准确文件路径抛出；当 `allowVirtualCategories: true` 时（仅本地只读预览使用），
+ * 若已发布文章使用了尚未写入 `category-tree.yml` 的合法三级分类，仅在内存中补建临时分类供预览，绝不写磁盘。
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  *
  * @param {ReturnType<typeof createSitePaths>} [paths] 站点路径集合。
+ * @param {{ allowVirtualCategories?: boolean }} [options] 加载选项。
  * @returns {object} 完整的只读站点数据模型。
  * @throws {Error} 缺少配置文件、YAML/frontmatter 语法错误或分类树结构非法时抛错。
  */
-export function loadSiteModel(paths = createSitePaths()) {
+export function loadSiteModel(paths = createSitePaths(), { allowVirtualCategories = false } = {}) {
   const site = readSiteConfig(paths)
   const treeRel = displayRelativePath(paths.siteRoot, paths.treeConfigPath)
   const treeRaw = fs.existsSync(paths.treeConfigPath)
     ? parseYamlFile(paths.treeConfigPath, paths.siteRoot)
     : { tree: [], changes: [] }
-  const taxonomy = flattenCategoryTree(treeRaw.tree, { sourceFile: treeRel })
+  const { articles, malformedDirs } = discoverArticles(paths)
+  const previewTree = allowVirtualCategories
+    ? buildInMemoryPreviewTree(treeRaw.tree, articles)
+    : { tree: treeRaw.tree, virtualCategories: [] }
+  const taxonomy = flattenCategoryTree(previewTree.tree, { sourceFile: treeRel })
   const dirCache = new Map()
 
   for (const node of taxonomy.nodes) {
@@ -854,18 +957,23 @@ export function loadSiteModel(paths = createSitePaths()) {
     node.articles = []
   }
 
-  const { articles, malformedDirs } = discoverArticles(paths)
   const articlesById = new Map()
   const articlesBySlug = new Map()
   const articlesByFile = new Map()
 
   for (const article of articles) {
-    if (!articlesById.has(article.id)) articlesById.set(article.id, article)
-    if (!articlesBySlug.has(article.slug)) articlesBySlug.set(article.slug, article)
+    if (!articlesById.has(article.id)) {
+      articlesById.set(article.id, article)
+    }
+    if (!articlesBySlug.has(article.slug)) {
+      articlesBySlug.set(article.slug, article)
+    }
     articlesByFile.set(foldPath(article.file), article)
     if (article.published) {
       const cat = taxonomy.byPath.get(article.categoryPath)
-      if (cat) cat.articles.push(article)
+      if (cat) {
+        cat.articles.push(article)
+      }
     }
   }
 
@@ -881,7 +989,9 @@ export function loadSiteModel(paths = createSitePaths()) {
     }
     return node.totalArticleCount
   }
-  for (const root of taxonomy.roots) computeTotalCount(root)
+  for (const root of taxonomy.roots) {
+    computeTotalCount(root)
+  }
 
   const publishedArticles = articles.filter(isPublished).sort(compareArticlesByDateDesc)
   const draftArticles = articles.filter((article) => !isPublished(article))
@@ -893,6 +1003,7 @@ export function loadSiteModel(paths = createSitePaths()) {
     paths,
     site,
     treeChanges: Array.isArray(treeRaw.changes) ? treeRaw.changes : [],
+    virtualCategories: previewTree.virtualCategories,
     categories: taxonomy.nodes,
     categoryRoots: taxonomy.roots,
     categoriesById: taxonomy.byId,
@@ -917,7 +1028,7 @@ export function loadSiteModel(paths = createSitePaths()) {
 
 /**
  * 内部辅助：检查 Markdown 正文中所有相对本地资源链接的存在性、越界情况与磁盘真实大小写。
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  *
  * @returns {{ missing: string[], outside: string[], caseMismatches: Array<{ target: string, actualPath: string }> }}
  */

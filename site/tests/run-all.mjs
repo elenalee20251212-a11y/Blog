@@ -5,9 +5,11 @@
  * - 自动扫描全库 `.mjs`/`.js` 脚本并执行 `node --check` 语法校验（不靠手工维护文件清单）；
  * - 自动静态核对四层单向依赖约束（第 1 层零本地依赖、第 2 层仅调第 1 层、第 3 层仅调第 1–2 层、未登记 `core/` 新文件必须显式分层）、
  *   同时识别静态导入与动态 `import()`（先剥离注释防误报）与全库零循环依赖；
- * - 依次运行阶段 1 至 6 及核心/CLI 端到端全部测试套件，任一失败立即中断并返回非零退出码。
+ * - 自动核对 `cli/commands.mjs` 公开命令清单与 `docs/USER-GUIDE.md` 一致性（并拦住已废弃旧命令误写），
+ *   以及 `README.md`、`docs/USER-GUIDE.md`、`docs/DEVELOPMENT.md` 中所有相对文件链接均真实存在；
+ * - 依次运行阶段 1 至 8 全部单元测试与端到端测试套件，任一失败立即中断并返回非零退出码。
  *
- * 最后修改：第 114 轮对话（2026-12-22 04:38）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -216,9 +218,108 @@ function runLayerDependencyCheck() {
 }
 
 // ============================================================================
-// 2. 顺序运行各阶段测试套件
+// 2. CLI 命令列表与文档一致性检查 + 文档相对文件链接存在性检查
+// 保障功能：核对 `cli/commands.mjs` 中的全部公开命令均已记录在 `docs/USER-GUIDE.md` 且未残留已删除命令，
+// 同时核对三份当前生效文档中所有 Markdown 相对路径链接指向的真实文件全部存在。
+// 最后修改：第 116 轮对话（2026-12-22 06:59）
+// ============================================================================
+
+/**
+ * 内部辅助：核对 `cli/commands.mjs` 的公开命令清单与 `docs/USER-GUIDE.md` 一致，且 `README.md`、`docs/USER-GUIDE.md`、`docs/DEVELOPMENT.md` 均无过期废弃命令残留。
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
+ */
+function runCliDocsConsistencyCheck() {
+  const commandsSrc = fs.readFileSync(path.join(SITE_ROOT, 'cli', 'commands.mjs'), 'utf8')
+  const publicCommands = [...commandsSrc.matchAll(/^\s+name:\s*'([a-z0-9-]+)'/gm)].map((m) => m[1])
+  if (publicCommands.length === 0) {
+    throw new Error('未能从 cli/commands.mjs 提取到任何公开命令名。')
+  }
+
+  const guideText = fs.readFileSync(path.join(SITE_ROOT, 'docs', 'USER-GUIDE.md'), 'utf8')
+  const readmeText = fs.readFileSync(path.join(SITE_ROOT, 'README.md'), 'utf8')
+  const devText = fs.readFileSync(path.join(SITE_ROOT, 'docs', 'DEVELOPMENT.md'), 'utf8')
+  const errors = []
+
+  for (const cmdName of publicCommands) {
+    const pattern = new RegExp(`node blog\\.mjs\\s+${cmdName}\\b`)
+    if (!pattern.test(guideText)) {
+      errors.push(`docs/USER-GUIDE.md 缺少公开命令说明：node blog.mjs ${cmdName}`)
+    }
+  }
+
+  // 检查三份生效文档中写出的 `node blog.mjs <cmd>` 是否全部存在于合法命令/别名集合中
+  const aliases = [...commandsSrc.matchAll(/^\s+aliases:\s*\[([^\]]*)\]/gm)]
+    .flatMap((m) => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map((a) => a[1]))
+  const validTokens = new Set([...publicCommands, ...aliases])
+
+  for (const [docLabel, docText] of [
+    ['README.md', readmeText],
+    ['docs/USER-GUIDE.md', guideText],
+    ['docs/DEVELOPMENT.md', devText]
+  ]) {
+    for (const match of docText.matchAll(/node blog\.mjs\s+([a-z][a-z0-9-]*)/g)) {
+      const token = match[1]
+      if (!validTokens.has(token)) {
+        errors.push(`${docLabel} 中出现了不存在或已移除的命令：node blog.mjs ${token}`)
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`命令与文档一致性检查失败（共 ${errors.length} 项）：\n${errors.map((e) => `- ${e}`).join('\n')}`)
+  }
+  console.log(`命令与文档一致性检查通过：共核对 ${publicCommands.length} 条公开命令。`)
+}
+
+/**
+ * 内部辅助：核对三份项目文档中的所有 Markdown 相对文件链接指向的磁盘文件均真实存在。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
+function runDocLinksExistenceCheck() {
+  const docFiles = [
+    path.join(SITE_ROOT, 'README.md'),
+    path.join(SITE_ROOT, 'docs', 'USER-GUIDE.md'),
+    path.join(SITE_ROOT, 'docs', 'DEVELOPMENT.md')
+  ]
+  const broken = []
+  let checkedCount = 0
+
+  for (const docFile of docFiles) {
+    const text = fs.readFileSync(docFile, 'utf8')
+    const relDoc = posixPath(path.relative(SITE_ROOT, docFile))
+    for (const match of text.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) {
+      const rawTarget = match[1]
+      if (
+        rawTarget.startsWith('http://')
+        || rawTarget.startsWith('https://')
+        || rawTarget.startsWith('mailto:')
+        || rawTarget.startsWith('#')
+        || rawTarget.includes('<')
+      ) {
+        continue
+      }
+      const cleanPath = decodeURIComponent(rawTarget.split(/[?#]/)[0])
+      if (!cleanPath) {
+        continue
+      }
+      checkedCount += 1
+      const resolved = path.resolve(path.dirname(docFile), cleanPath)
+      if (!fs.existsSync(resolved)) {
+        broken.push(`${relDoc} -> ${rawTarget}（找不到文件 ${posixPath(path.relative(SITE_ROOT, resolved))}）`)
+      }
+    }
+  }
+
+  if (broken.length > 0) {
+    throw new Error(`文档相对链接检查失败（共 ${broken.length} 处断链）：\n${broken.map((b) => `- ${b}`).join('\n')}`)
+  }
+  console.log(`文档相对路径链接检查通过：共校验 ${checkedCount} 条相对链接。`)
+}
+
+// ============================================================================
+// 3. 顺序运行各阶段测试套件
 // 保障功能：依次执行全部单元测试与端到端测试，任一套件失败立即中止并输出退出状态。
-// 最后修改：第 114 轮对话（2026-12-22 05:15）
+// 最后修改：第 115 轮对话（2026-12-22 05:37）
 // ============================================================================
 
 /**
@@ -238,11 +339,14 @@ function runTestFile(relPath) {
 
 runSyntaxCheck()
 runLayerDependencyCheck()
+runCliDocsConsistencyCheck()
+runDocLinksExistenceCheck()
 runTestFile('tests/fs-safe.test.mjs')
 runTestFile('tests/model-scan.test.mjs')
 runTestFile('tests/rewrite-articles.test.mjs')
 runTestFile('tests/taxonomy.test.mjs')
 runTestFile('tests/compiler-build.test.mjs')
+runTestFile('tests/deploy-server.test.mjs')
 runTestFile('tests/core.test.mjs')
 runTestFile('tests/cli-e2e.test.mjs')
 console.log('\n全部程序自动化测试通过。')

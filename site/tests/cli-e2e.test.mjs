@@ -1,3 +1,16 @@
+/**
+ * @fileoverview 命令行子进程端到端回归测试（在隔离沙盒中通过 `node blog.mjs` 验证完整写作、分类、构建、检查与预览闭环）。
+ *
+ * 保障覆盖的全部场景：
+ * - 帮助输出与未知/缺参拦截；
+ * - 新建含空格/中文的文章与草稿、忽略大小写冲突拦截、系统保留名拦截；
+ * - `find` / `list --drafts` / `drafts` / `publish` 流程；
+ * - `group` 与 `rename`（含 Windows 仅改大小写重命名及双括号/URL 编码链接同步）；
+ * - `update` 自动补建新分类与 `undo` 撤销；
+ * - `generate`、`check --math` 真实检出坏公式与清零复验、严格只读静态预览（不覆写 `dist/`）及 `clean`。
+ *
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
+ */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,6 +23,16 @@ import { createTheme } from '../theme/templates.mjs'
 const SITE_ROOT = path.resolve(import.meta.dirname, '..')
 const sandbox = path.join(SITE_ROOT, '.cache', `test-cli-e2e-${process.pid}-${Date.now()}`)
 
+// ============================================================================
+// 1. 子进程命令行调用辅助与隔离沙盒主流程
+// 保障功能：每个断言均经真实子进程调用 `blog.mjs`，结束后在 `finally` 彻底清理沙盒目录。
+// 最后修改：第 116 轮对话（2026-12-22 06:59）
+// ============================================================================
+
+/**
+ * 内部辅助：在测试沙盒目录下执行 `node blog.mjs <args...>` 并按预期校验退出码。
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
+ */
 function runSandboxCli(args, { expectSuccess = true } = {}) {
   const res = spawnSync(process.execPath, ['blog.mjs', ...args], {
     cwd: sandbox,
@@ -145,7 +168,16 @@ try {
   assert.ok(!fs.readFileSync(draftFile, 'utf8').includes('draft:'))
   runSandboxCli(['g'])
   assert.ok(fs.existsSync(path.join(paths.distRoot, 'articles', '草稿 笔记', 'index.html')), 'publish 后草稿应公开生成页面')
-  runSandboxCli(['check', '--math'])
+  // 把原本形同虚设的 check --math 测试改实：先插入一条真实坏公式确认能精准报错，再恢复确认清零。
+  const mathBadTarget = path.join(paths.articleRoot, 'Ref Host', 'Ref Host.md')
+  const mathOrig = fs.readFileSync(mathBadTarget, 'utf8')
+  fs.appendFileSync(mathBadTarget, '\n错误公式测试：$\\totallyunknownkatexmacro$\n', 'utf8')
+  const badMathOut = runSandboxCli(['check', '--math'])
+  assert.match(badMathOut.combined, /totallyunknownkatexmacro|ParseError/, 'check --math 必须真实检出坏公式并报告错误')
+  assert.match(badMathOut.combined, /共发现 1 处 KaTeX 解析异常/)
+  fs.writeFileSync(mathBadTarget, mathOrig, 'utf8')
+  const cleanMathOut = runSandboxCli(['check', '--math'])
+  assert.match(cleanMathOut.combined, /无 KaTeX 报错/)
 
   // 写入标记检验 watch: false 静态预览绝不覆写已有 dist/
   const indexHtmlPath = path.join(paths.distRoot, 'index.html')
@@ -155,20 +187,21 @@ try {
   const serverHandle = await startStaticPreviewServer({
     paths,
     outDir: paths.distRoot,
-    port: 5192,
+    port: 0,
     theme: createTheme(),
     watch: false
   })
+  const previewPort = serverHandle.port
   try {
-    const resHome = await fetch('http://127.0.0.1:5192/')
+    const resHome = await fetch(`http://127.0.0.1:${previewPort}/`)
     assert.equal(resHome.status, 200)
     assert.ok((await resHome.text()).includes(marker), '静态预览模式（watch: false）必须严格只读，不得覆写已有 dist/')
-    const resSpace = await fetch('http://127.0.0.1:5192/articles/scholze%20ag%2001/')
+    const resSpace = await fetch(`http://127.0.0.1:${previewPort}/articles/scholze%20ag%2001/`)
     assert.equal(resSpace.status, 200)
-    const res404 = await fetch('http://127.0.0.1:5192/articles/does-not-exist/')
+    const res404 = await fetch(`http://127.0.0.1:${previewPort}/articles/does-not-exist/`)
     assert.equal(res404.status, 404)
   } finally {
-    serverHandle.close()
+    await serverHandle.close()
   }
 
   runSandboxCli(['clean'])

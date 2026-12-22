@@ -1,13 +1,14 @@
 /**
  * @fileoverview 静态站点增量构建装配与本地预览服务器（依赖图第 3.5 层，仅调用第 1–3 层）。
  *
- * 最后修改：第 114 轮对话（2026-12-22 05:15）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  *
  * 本模块作为固定边界的黑盒模块对外只暴露以下 3 个接口：
  * 1. `BLOG_SERVER_ID`：本博客本地预览服务的唯一身份标识；
  * 2. `buildSite`：执行完整静态站点增量构建（`/` 与 `/Blog/` 共用同一份编译缓存、自动复制非文章嵌入附件、
- *    强制核对 KaTeX/字体/MiniSearch 运行依赖、按需支持严格或占位 TikZ 模式并支持接入运行日志）；
- * 3. `startStaticPreviewServer`：启动本地开发热更新或静态只读预览服务器（阶段 7 将继续加固）。
+ *    强制核对 KaTeX/字体/MiniSearch 运行依赖、按需支持严格或占位 TikZ 模式、支持预览专用纯内存新分类与运行日志）；
+ * 3. `startStaticPreviewServer`：启动全站唯一的本地开发热更新或静态只读预览服务器（支持 `/Blog/` 前缀、`.mjs` 响应头、
+ *    监听 `content/public/` 与站点根目录配置、写锁延后 300ms、优雅关闭与环回 `Host`/`Origin` 防跨站关闭）。
  *
  * 本模块保障的全部核心功能：
  * - `/` 与 `/Blog/` 共用同一份 `BuildGraphCache` 编译产物：编译期统一写入 `BASE_PATH_PLACEHOLDER`，
@@ -30,11 +31,11 @@ import {
   posixPath,
   walkFiles
 } from './fs-safe.mjs'
+import { tokenizeSearchText } from './search-tokenizer.mjs'
 import {
   createSitePaths,
   loadSiteModel,
-  validateSiteModel,
-  withBasePath
+  validateSiteModel
 } from './model.mjs'
 import { BuildGraphCache, hashFileContent, sha256 } from './build-graph.mjs'
 import {
@@ -71,34 +72,10 @@ const MIME_TYPES = {
 }
 
 // ============================================================================
-// 1. 搜索分词、样式派生与通用文件输出辅助
-// 保障功能：生成与 `basePath` 无关的 TikZ 字体样式、流式字号配置、搜索索引、站点地图以及差异写盘辅助。
-// 最后修改：第 114 轮对话（2026-12-22 04:38）
+// 1. 样式派生、搜索索引与通用文件输出辅助
+// 保障功能：生成与 `basePath` 无关的 TikZ 字体样式、流式字号配置、不带路径前缀的搜索索引、站点地图以及差异写盘辅助。
+// 最后修改：第 115 轮对话（2026-12-22 05:37）
 // ============================================================================
-
-/**
- * 内部辅助：切分站内搜索索引词元（英文/数字按词切分，中日韩文字按双字切分；阶段 8 将统一到共用分词模块）。
- * 最后修改：第 114 轮对话（2026-12-22 05:15）
- */
-function tokenizeSearchText(value) {
-  const tokens = []
-  const segments = String(value).toLowerCase().match(/[a-z0-9]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) ?? []
-  for (const segment of segments) {
-    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(segment)) {
-      tokens.push(segment)
-      continue
-    }
-    const chars = [...segment]
-    if (chars.length === 1) {
-      tokens.push(segment)
-    } else {
-      for (let i = 0; i < chars.length - 1; i += 1) {
-        tokens.push(chars.slice(i, i + 2).join(''))
-      }
-    }
-  }
-  return tokens
-}
 
 /**
  * 内部辅助：根据手机端与桌面端字号计算 CSS `clamp(...)` 线性流式字号表达式。
@@ -179,10 +156,11 @@ function copyDirFiles(sourceDir, targetDir, { skipExtensions = [] } = {}) {
 }
 
 /**
- * 内部辅助：生成序列化后的 MiniSearch 搜索索引 JSON（严格只收录分类与已发布文章，排除所有草稿）。
- * 最后修改：第 114 轮对话（2026-12-22 04:38）
+ * 内部辅助：生成序列化后的 MiniSearch 搜索索引 JSON（严格只收录分类与已发布文章，排除所有草稿；
+ * `id` 使用不带 `basePath` 的标准站内路由，由浏览器端按当前 `data-base-path` 拼接，保证索引与部署前缀无关）。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
  */
-function buildSearchIndexJson(model, compiledArticles, compiledCategories, basePath) {
+function buildSearchIndexJson(model, compiledArticles, compiledCategories) {
   const index = new MiniSearch({
     fields: ['title', 'titles', 'text'],
     storeFields: ['title', 'titles'],
@@ -193,7 +171,7 @@ function buildSearchIndexJson(model, compiledArticles, compiledCategories, baseP
     const compiled = compiledCategories.get(cat.id)
     const titles = cat.lineage.slice(0, -1).map((item) => item.title)
     index.add({
-      id: withBasePath(cat.route, basePath),
+      id: cat.route,
       title: cat.title,
       titles,
       text: `${cat.lineage.map((i) => i.title).join(' ')} ${compiled?.searchText ?? ''}`.trim()
@@ -205,7 +183,7 @@ function buildSearchIndexJson(model, compiledArticles, compiledCategories, baseP
     const cat = model.categoriesByPath.get(article.categoryPath)
     const titles = cat ? cat.lineage.map((item) => item.title) : []
     index.add({
-      id: withBasePath(article.route, basePath),
+      id: article.route,
       title: article.title,
       titles,
       text: `${titles.join(' ')} ${article.tags.join(' ')} ${compiled?.searchText ?? ''}`.trim()
@@ -500,12 +478,12 @@ function defaultMinimalTheme() {
 // 3. 静态站点增量构建主编排
 // 保障功能：校验内容模型、递归提取与预渲染 TikZ、按依赖图增量编译并共享 `/` 与 `/Blog/` 缓存、
 // 输出页面与全部附件（含 `_embedded/` 非文章嵌入附件与强校验第三方运行资产），最后清理过期产物。
-// 最后修改：第 114 轮对话（2026-12-22 04:38）
+// 最后修改：第 116 轮对话（2026-12-22 06:59）
 // ============================================================================
 
 /**
  * 构建完整静态博客站点到目标输出目录。
- * 最后修改：第 114 轮对话（2026-12-22 04:38）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  *
  * @param {object} [options]
  * @param {ReturnType<typeof createSitePaths>} [options.paths] 站点路径集合。
@@ -517,7 +495,9 @@ function defaultMinimalTheme() {
  * @param {Function | null} [options.onTikzProgress=null] TikZ 渲染进度回调。
  * @param {boolean} [options.liveReload=false] 是否注入本地预览热刷新脚本。
  * @param {boolean} [options.strictTikz] 单张 TikZ 失败时是否抛错中止（默认 `!liveReload`）。
+ * @param {boolean} [options.allowVirtualCategories=false] 仅本地只读预览使用：在内存中补建文章引用的未登记新分类，绝不写盘。
  * @param {string | null} [options.nodeModulesDir=null] 可选覆盖运行依赖目录（用于测试或自定义安装位置）。
+ * @param {object | null} [options.logger=null] 可选运行日志记录器。
  * @param {Function | null} [options.renderTikzFn=null] 可选替换单图 TikZ 渲染实现（用于自动化测试）。
  * @returns {Promise<{ model: object, validation: object, tikzStats: object, cacheStats: object, writtenHtmlCount: number, outDir: string }>}
  */
@@ -531,12 +511,13 @@ export async function buildSite({
   onTikzProgress = null,
   liveReload = false,
   strictTikz = !liveReload,
+  allowVirtualCategories = false,
   nodeModulesDir = null,
   logger = null,
   renderTikzFn = null
 } = {}) {
   const targetOutDir = outDir ?? paths.distRoot
-  const model = loadSiteModel(paths)
+  const model = loadSiteModel(paths, { allowVirtualCategories })
   const validation = validateSiteModel(model)
   if (validation.errors.length) {
     throw new Error(`内容校验未通过：\n${validation.errors.map((e) => `- ${e}`).join('\n')}`)
@@ -750,7 +731,7 @@ export async function buildSite({
   }
   writeAsset('site-settings.css', buildSiteSettingsCss(model.site))
   writeAsset('tikz-fonts.css', buildTikzFontsCss(tikzStats.fontNames))
-  writeAsset('search-index.json', buildSearchIndexJson(model, compiledArticles, compiledCategories, basePath))
+  writeAsset('search-index.json', buildSearchIndexJson(model, compiledArticles, compiledCategories))
 
   const extraThemeAssets = theme.writeThemeAssets?.(assetsDir, { basePath }) ?? []
   for (const file of extraThemeAssets) {
@@ -805,44 +786,120 @@ function pruneStaleOutputs(rootDir, expectedFiles) {
 }
 
 // ============================================================================
-// 4. 本地开发与静态只读预览服务器（阶段 7 将继续加固）
-// 保障功能：启动本地 HTTP 静态与热更新预览服务，本地开发模式下容忍单张 TikZ 错误占位。
-// 最后修改：第 114 轮对话（2026-12-22 04:38）
+// 4. 本地开发与静态只读预览服务器（唯一服务器实现，供 `server`/`preview`/`visual-check` 共用）
+// 保障功能：
+// - 支持 `/` 与 `/Blog/` 等任意部署前缀静态服务，补全 `.mjs` 类型头与 `no-store` 防缓存；
+// - `/__blog_status` 返回站点根目录供多目录隔离，/__blog_close 校验 Host 与 Origin 拦截跨站关闭；
+// - 文件流与 SSE 热刷新连接均有错误保护，监听 `content/public/` 与站点配置目录（兼容临时文件替换写盘）；
+// - 遇到 `.cache/.write-lock` 延后 300ms 重编；预览新分类仅在内存中临时补建绝不改 `category-tree.yml`；
+// - 关闭服务时等待当前构建写完、断开浏览器 SSE 连接并回调 `onClose` 正确收口运行日志。
+// 最后修改：第 115 轮对话（2026-12-22 05:37）
 // ============================================================================
 
 /**
+ * 内部辅助：校验 `/__blog_close` 请求的 `Host` 与 `Origin` 是否严格来自本机回环地址，防止外部网页误关本地预览服务。
+ * 最后修改：第 115 轮对话（2026-12-22 05:37）
+ */
+function isTrustedLoopbackCloseRequest(req, port) {
+  const hostHeader = String(req.headers.host ?? '').trim().toLowerCase()
+  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, '127.0.0.1', 'localhost'])
+  if (!allowedHosts.has(hostHeader)) {
+    return false
+  }
+  const originHeader = String(req.headers.origin ?? '').trim()
+  if (originHeader) {
+    try {
+      const parsed = new URL(originHeader)
+      if (!['127.0.0.1', 'localhost'].includes(parsed.hostname.toLowerCase())) {
+        return false
+      }
+    } catch {
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * 启动本地开发热更新或静态只读预览服务器。
- * 最后修改：第 114 轮对话（2026-12-22 04:38）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
+ *
+ * @param {object} [options]
+ * @param {ReturnType<typeof createSitePaths>} [options.paths] 站点路径集合。
+ * @param {string | null} [options.outDir=null] 静态文件根目录，默认 `.cache/preview-dist`。
+ * @param {number} [options.port=5173] 监听端口（仅绑定 `127.0.0.1`）。
+ * @param {string} [options.basePath='/'] 静态站点路径前缀（如 `/` 或 `/Blog/`）。
+ * @param {object} [options.theme] 主题渲染器对象。
+ * @param {boolean} [options.watch=true] 为 `true` 时启动只读开发构建与监听；为 `false` 时严格只读直服已有目录。
+ * @param {object | null} [options.logger=null] 可选运行日志记录器。
+ * @param {Function | null} [options.onEvent=null] 构建、虚拟分类、错误事件回调。
+ * @param {Function | null} [options.onClose=null] 服务完全关闭后的收口回调。
+ * @returns {Promise<{ server: http.Server, port: number, basePath: string, close: () => Promise<void>, rebuild: (reason?: string) => Promise<void> }>}
  */
 export async function startStaticPreviewServer({
   paths = createSitePaths(),
   outDir = null,
   port = 5173,
+  basePath = '/',
   theme = defaultMinimalTheme(),
   watch = true,
-  onEvent = null
+  logger = null,
+  onEvent = null,
+  onClose = null
 } = {}) {
   const serveDir = outDir ?? path.join(paths.cacheRoot, 'preview-dist')
+  const serveBase = normalizeBasePrefix(basePath)
+  const writeLockPath = path.join(paths.cacheRoot, '.write-lock')
   const compiler = watch
     ? await createCompiler({ tikzDir: path.join(paths.cacheRoot, 'tikz'), enableHighlight: true })
     : null
   const clients = new Set()
+  let closing = false
+  let closePromise = null
+  let activeBuildPromise = null
+  let boundPort = port
 
   const rebuild = async (reason = 'startup') => {
-    const t0 = performance.now()
-    const stats = await buildSite({
-      paths,
-      outDir: serveDir,
-      basePath: '/',
-      theme,
-      compiler,
-      liveReload: watch,
-      strictTikz: false
-    })
-    const ms = Math.round(performance.now() - t0)
-    onEvent?.({ type: 'built', reason, ms, stats })
-    for (const res of clients) {
-      res.write(`data: reload\n\n`)
+    if (closing) {
+      return
+    }
+    const run = (async () => {
+      const t0 = performance.now()
+      const stats = await buildSite({
+        paths,
+        outDir: serveDir,
+        basePath: serveBase,
+        theme,
+        compiler,
+        liveReload: watch,
+        strictTikz: false,
+        allowVirtualCategories: true,
+        logger
+      })
+      const ms = Math.round(performance.now() - t0)
+      onEvent?.({ type: 'built', reason, ms, stats })
+      if (stats.model.virtualCategories?.length) {
+        onEvent?.({ type: 'virtual-categories', categories: stats.model.virtualCategories })
+      }
+      for (const client of [...clients]) {
+        try {
+          if (!client.writableEnded && !client.destroyed) {
+            client.write('data: reload\n\n')
+          } else {
+            clients.delete(client)
+          }
+        } catch {
+          clients.delete(client)
+        }
+      }
+    })()
+    activeBuildPromise = run
+    try {
+      await run
+    } finally {
+      if (activeBuildPromise === run) {
+        activeBuildPromise = null
+      }
     }
   }
 
@@ -854,14 +911,21 @@ export async function startStaticPreviewServer({
   const server = http.createServer((req, res) => {
     const urlPath = (req.url ?? '/').split('?')[0]
     if (urlPath === '/__blog_status' && req.method === 'GET') {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
-      res.end(JSON.stringify({ id: BLOG_SERVER_ID }))
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(JSON.stringify({ id: BLOG_SERVER_ID, siteRoot: foldPath(paths.siteRoot), basePath: serveBase }))
       return
     }
     if (urlPath === '/__blog_close' && req.method === 'POST') {
-      res.writeHead(202)
-      res.end()
-      setTimeout(() => closeAll(), 20)
+      if (!isTrustedLoopbackCloseRequest(req, boundPort)) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
+        res.end('Forbidden')
+        return
+      }
+      res.writeHead(202, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('closing')
+      setTimeout(() => {
+        void closeAll()
+      }, 20)
       return
     }
     if (urlPath === '/__blog_events' && watch) {
@@ -870,9 +934,18 @@ export async function startStaticPreviewServer({
         'Cache-Control': 'no-cache',
         Connection: 'keep-alive'
       })
-      res.write(': connected\n\n')
+      try {
+        res.write(': connected\n\n')
+      } catch {
+        return
+      }
       clients.add(res)
-      req.on('close', () => clients.delete(res))
+      const cleanupClient = () => {
+        clients.delete(res)
+      }
+      req.on('close', cleanupClient)
+      res.on('error', cleanupClient)
+      res.on('close', cleanupClient)
       return
     }
 
@@ -882,7 +955,25 @@ export async function startStaticPreviewServer({
     } catch {
       decoded = urlPath
     }
-    const cleanRel = decoded.replace(/^\/+/, '')
+
+    let relativeUrl = decoded
+    if (serveBase !== '/') {
+      const baseNoSlash = serveBase.slice(0, -1)
+      if (decoded === '/' || decoded === baseNoSlash) {
+        res.writeHead(302, { Location: serveBase })
+        res.end()
+        return
+      }
+      if (!decoded.startsWith(serveBase)) {
+        const notFound = path.join(serveDir, '404.html')
+        res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+        res.end(fs.existsSync(notFound) ? fs.readFileSync(notFound) : '404 Not Found')
+        return
+      }
+      relativeUrl = decoded.slice(serveBase.length)
+    }
+
+    const cleanRel = relativeUrl.replace(/^\/+/, '')
     let filePath = path.resolve(serveDir, cleanRel)
     if (!isPathInside(serveDir, filePath)) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
@@ -903,11 +994,30 @@ export async function startStaticPreviewServer({
     }
     const ext = path.extname(filePath).toLowerCase()
     const headers = { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' }
-    if (['.html', '.css', '.js', '.json'].includes(ext)) {
+    if (['.html', '.css', '.js', '.mjs', '.json'].includes(ext)) {
       headers['Cache-Control'] = 'no-store'
     }
-    res.writeHead(200, headers)
-    fs.createReadStream(filePath).pipe(res)
+    const stream = fs.createReadStream(filePath)
+    res.on('close', () => {
+      if (!stream.destroyed) {
+        stream.destroy()
+      }
+    })
+    stream.on('open', () => {
+      if (!res.headersSent) {
+        res.writeHead(200, headers)
+      }
+      stream.pipe(res)
+    })
+    stream.on('error', (error) => {
+      onEvent?.({ type: 'error', error })
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+      }
+      if (!res.writableEnded) {
+        res.end('Internal Server Error')
+      }
+    })
   })
 
   const watchers = []
@@ -915,9 +1025,20 @@ export async function startStaticPreviewServer({
   let rebuilding = false
   let pendingRebuild = false
 
-  const scheduleRebuild = (filename) => {
+  const scheduleRebuild = (filename, delayMs = 120) => {
+    if (closing) {
+      return
+    }
     clearTimeout(rebuildTimer)
     rebuildTimer = setTimeout(async () => {
+      if (closing) {
+        return
+      }
+      // Why: 其他命令持有写锁正在事务性更新文章或分类时延后 300ms 重编，避免读到写了一半的中间状态。
+      if (fs.existsSync(writeLockPath)) {
+        scheduleRebuild(filename || 'write-lock-wait', 300)
+        return
+      }
       if (rebuilding) {
         pendingRebuild = true
         return
@@ -929,23 +1050,97 @@ export async function startStaticPreviewServer({
         onEvent?.({ type: 'error', error })
       } finally {
         rebuilding = false
-        if (pendingRebuild) {
+        if (pendingRebuild && !closing) {
           pendingRebuild = false
-          scheduleRebuild('queued')
+          scheduleRebuild('queued', 120)
         }
       }
-    }, 120)
+    }, delayMs)
   }
 
+  const closeAll = () => {
+    if (!closePromise) {
+      closePromise = (async () => {
+        closing = true
+        clearTimeout(rebuildTimer)
+        for (const w of watchers) {
+          try {
+            w.close()
+          } catch {
+            // 忽略重复关闭监听器的平台差异
+          }
+        }
+        watchers.length = 0
+        if (activeBuildPromise) {
+          try {
+            await activeBuildPromise
+          } catch {
+            // 正在进行的构建异常已在 rebuild 内上报
+          }
+        }
+        for (const client of [...clients]) {
+          try {
+            client.end()
+          } catch {
+            // 忽略已断开的 SSE 连接
+          }
+        }
+        clients.clear()
+        await new Promise((resolve) => {
+          server.close(() => resolve())
+          server.closeAllConnections?.()
+        })
+        onClose?.()
+      })()
+    }
+    return closePromise
+  }
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', resolve)
+  })
+  const addr = server.address()
+  if (addr && typeof addr === 'object' && typeof addr.port === 'number') {
+    boundPort = addr.port
+  }
+
+  // Why: 必须在端口监听成功后再注册文件监听器，防止端口冲突绑定失败时泄漏 `fs.watch` 句柄导致进程挂住。
   if (watch) {
-    const watchTargets = [paths.articleRoot, paths.categoryRoot, paths.siteConfigPath, paths.treeConfigPath]
-    for (const target of watchTargets) {
-      if (!fs.existsSync(target)) continue
+    const dirTargets = [paths.articleRoot, paths.categoryRoot, paths.publicRoot]
+    for (const target of dirTargets) {
+      if (!fs.existsSync(target)) {
+        continue
+      }
       try {
-        const isDir = fs.statSync(target).isDirectory()
-        const w = fs.watch(target, { recursive: isDir }, (_eventType, filename) => {
-          if (filename && String(filename).endsWith('.tmp')) return
+        const w = fs.watch(target, { recursive: true }, (_eventType, filename) => {
+          if (filename && String(filename).endsWith('.tmp')) {
+            return
+          }
           scheduleRebuild(filename ? String(filename) : path.basename(target))
+        })
+        watchers.push(w)
+      } catch (error) {
+        onEvent?.({ type: 'error', error })
+      }
+    }
+
+    // Why: 监听站点根目录（非递归）并按文件名过滤 `site.yml`/`category-tree.yml`，
+    // 防止 Windows 上写临时文件再替换覆盖配置文件后单文件句柄失效。
+    if (fs.existsSync(paths.siteRoot)) {
+      try {
+        const configNames = new Set([
+          path.basename(paths.siteConfigPath).toLowerCase(),
+          path.basename(paths.treeConfigPath).toLowerCase()
+        ])
+        const w = fs.watch(paths.siteRoot, { recursive: false }, (_eventType, filename) => {
+          if (!filename) {
+            return
+          }
+          const base = path.basename(String(filename)).toLowerCase()
+          if (configNames.has(base)) {
+            scheduleRebuild(String(filename))
+          }
         })
         watchers.push(w)
       } catch (error) {
@@ -954,18 +1149,5 @@ export async function startStaticPreviewServer({
     }
   }
 
-  const closeAll = () => {
-    clearTimeout(rebuildTimer)
-    for (const w of watchers) w.close()
-    for (const client of clients) client.end()
-    clients.clear()
-    server.close()
-  }
-
-  await new Promise((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(port, '127.0.0.1', resolve)
-  })
-
-  return { server, port, close: closeAll, rebuild }
+  return { server, port: boundPort, basePath: serveBase, close: closeAll, rebuild }
 }

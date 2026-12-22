@@ -1,7 +1,7 @@
 /**
  * @fileoverview 博客命令行统一入口与命令登记表（驱动命令路由、简称映射、帮助文案、写锁与运行日志编排）。
  *
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  *
  * 本模块位于依赖图第 4 层（最外层命令编排），作为固定边界的黑盒模块对外只暴露唯一接口 `runCli`：
  * - 所有写入型命令统一在 `withWriteLockAsync` 排他写锁保护下执行，防止多终端并发改坏文件；
@@ -47,13 +47,13 @@ import { runDeploy } from './deploy.mjs'
 // 1. 内部命令行参数与格式化辅助
 // 保障功能：精确识别 deploy --dry-run 标志（不被 `-m --dry-run` 误导）、按单条命令声明的带值选项识别 `--help`/`-h`（不被 `-m "-h"` 或 `-- -h` 误导）、
 // 统一解析 `find`/`list` 的 `--` 与 `--drafts` 参数、终端参数引号格式化、命令查找、无参校验、帮助文本生成、文章列表打印与分类同步结果统一汇报。
-// 最后修改：第 112 轮对话（2026-12-21 07:45）
+// 最后修改：第 116 轮对话（2026-12-22 06:59）
 // ============================================================================
 
 /**
  * 内部辅助：按单条命令实际声明的 `valueOptions` 判断参数列表是否请求了帮助（跳过该命令带值选项后的参数值，
  * 并在遇到 `--` 分隔符后停止将后续参数当作开关）。
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  */
 function hasHelpFlag(cmd, rest) {
   const valueOptions = new Set(cmd.valueOptions ?? [])
@@ -75,7 +75,7 @@ function hasHelpFlag(cmd, rest) {
 
 /**
  * 内部辅助：统一解析 `find` 与 `list` 命令的参数（正确处理 `--` 字面量分隔符与 `--drafts` 开关）。
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 116 轮对话（2026-12-22 06:59）
  */
 function parseSearchArgs(rest) {
   const sepIdx = rest.indexOf('--')
@@ -99,7 +99,9 @@ function parseDeployArgs(rest) {
       dryRun = true
     } else if (arg === '-m' || arg === '--message') {
       message = rest[i + 1] ?? ''
-      if (!message) throw new Error(`${arg} 后面缺少提交说明。`)
+      if (!message) {
+        throw new Error(`${arg} 后面缺少提交说明。`)
+      }
       i += 1
     } else {
       throw new Error(`deploy 不识别参数：${arg}`)
@@ -119,7 +121,9 @@ function isDeployDryRunInvocation(rest) {
       i += 1
       continue
     }
-    if (arg === '--dry-run') return true
+    if (arg === '--dry-run') {
+      return true
+    }
   }
   return false
 }
@@ -145,7 +149,9 @@ function findCommand(name) {
  * 最后修改：第 107 轮对话（2026-12-18 03:06）
  */
 function assertNoArgs(name, rest) {
-  if (rest.length) throw new Error(`命令 ${name} 不接受额外参数：${rest.join(' ')}`)
+  if (rest.length) {
+    throw new Error(`命令 ${name} 不接受额外参数：${rest.join(' ')}`)
+  }
 }
 
 /**
@@ -211,16 +217,24 @@ function reportTaxonomySyncResult({ changed, summary }, logger, { quietWhenUncha
     + ` preservedDirs=${summary.preservedCategoryDirs.length} fileWrites=${summary.updatedFileCount}`
   )
   console.log('分类同步完成：')
-  if (summary.changesCount) console.log(`  - 已执行 ${summary.changesCount} 项分类树结构操作并清空 changes`)
-  if (summary.addedCategories.length) console.log(`  - 已按文章归属补建分类：${summary.addedCategories.join('、')}`)
+  if (summary.changesCount) {
+    console.log(`  - 已执行 ${summary.changesCount} 项分类树结构操作并清空 changes`)
+  }
+  if (summary.addedCategories.length) {
+    console.log(`  - 已按文章归属补建分类：${summary.addedCategories.join('、')}`)
+  }
   if (summary.renamedCategoryDirs.length) {
     console.log(`  - 已重命名分类介绍目录：${summary.renamedCategoryDirs.map((r) => `${r.fromId} → ${r.toId}`).join('、')}`)
   }
   if (summary.removedCategoryIds.length) {
     console.log(`  - 已清理空/占位旧分类目录：${summary.removedCategoryIds.join('、')}`)
   }
-  if (summary.updatedFileCount) console.log(`  - 已更新 ${summary.updatedFileCount} 个 Markdown 文件的分类字段或链接`)
-  if (summary.defaultChanged) console.log(`  - 默认分类已更新为：${summary.nextDefaultCategory}`)
+  if (summary.updatedFileCount) {
+    console.log(`  - 已更新 ${summary.updatedFileCount} 个 Markdown 文件的分类字段或链接`)
+  }
+  if (summary.defaultChanged) {
+    console.log(`  - 默认分类已更新为：${summary.nextDefaultCategory}`)
+  }
   for (const kept of summary.preservedCategoryDirs) {
     const warnMsg = `已合并的旧分类 ${kept.fromId} 在 ${kept.relativeDir} 中保留了原有正文或附件，请按需手动合并到 ${kept.intoId} 后再删除旧目录。`
     logger?.warn(warnMsg)
@@ -233,7 +247,7 @@ function reportTaxonomySyncResult({ changed, summary }, logger, { quietWhenUncha
 // 保障功能：写锁与运行日志按命令读写属性统一声明，所有写入/服务命令均完整记录并在退出时关闭运行日志，
 // 纯只读命令严格零写盘；`deploy` 声明 `-m`/`--message` 带值选项；`find`/`list` 共用 `--` 参数解析；
 // `new` 锁外探测真实预览端口；`update`/`generate` 汇报分类同步结果；`undo` 支持 `undo [数字]`。
-// 最后修改：第 112 轮对话（2026-12-21 07:45）
+// 最后修改：第 116 轮对话（2026-12-22 06:59）
 // ============================================================================
 
 const COMMANDS = [
@@ -247,12 +261,12 @@ const COMMANDS = [
     summary: '启动只读本地预览（保存文件秒级增量刷新）',
     usage: 'node blog.mjs server   （简称：node blog.mjs s）\n\n结果：在 http://127.0.0.1:5173/ 启动本地预览服务，保存文章后自动增量重编并刷新浏览器；绝不在后台修改你的源文件。',
     /**
-     * 启动本地只读热更新预览服务，并把每次构建与预览错误实时记入运行日志直到服务停止。
-     * 最后修改：第 107 轮对话（2026-12-18 03:06）
+     * 启动本地只读热更新预览服务，并把每次构建、虚拟分类提示与预览错误实时记入运行日志直到服务停止。
+     * 最后修改：第 116 轮对话（2026-12-22 06:59）
      */
     async run({ paths, rest, logger }) {
       assertNoArgs('server', rest)
-      const selection = await selectPort(DEFAULT_DEV_PORT, LAST_DEV_PORT)
+      const selection = await selectPort(DEFAULT_DEV_PORT, LAST_DEV_PORT, { siteRoot: paths.siteRoot })
       if (selection.state === 'running') {
         const msg = `本地预览已经在运行：http://127.0.0.1:${selection.port}/`
         logger?.info(msg)
@@ -263,14 +277,24 @@ const COMMANDS = [
       if (selection.state === 'unavailable') {
         throw new Error(`${DEFAULT_DEV_PORT} 至 ${LAST_DEV_PORT} 端口均被占用。`)
       }
+      let loggerClosed = false
+      const closeLoggerOnce = () => {
+        if (!loggerClosed) {
+          loggerClosed = true
+          logger?.close({ ok: true })
+        }
+      }
       const handle = await startStaticPreviewServer({
         paths,
         port: selection.port,
         theme: createTheme(),
         watch: true,
+        logger,
+        onClose: closeLoggerOnce,
         onEvent(event) {
           if (event.type === 'built') {
             const { hits, misses } = event.stats.cacheStats
+            const tikzFailed = event.stats.tikzStats?.failed ?? []
             if (event.reason === 'startup') {
               const msg = `本地预览已启动：http://127.0.0.1:${selection.port}/ （构建耗时 ${event.ms} ms，复用缓存 ${hits} 篇，编译 ${misses} 篇）`
               logger?.info(msg)
@@ -281,6 +305,15 @@ const COMMANDS = [
               logger?.info(msg)
               console.log(msg)
             }
+            for (const item of tikzFailed) {
+              const warnMsg = `[TikZ 警告] 交换图渲染失败（已在页面显示占位框）：${item.sourceFile || item.hash} -> ${item.error}`
+              logger?.warn(warnMsg)
+              console.warn(warnMsg)
+            }
+          } else if (event.type === 'virtual-categories') {
+            const msg = `提示：预览中检测到文章使用了尚未写入 category-tree.yml 的新分类（${event.categories.join('、')}），当前仅在内存中临时展示；请运行 node blog.mjs u 同步保存。`
+            logger?.warn(msg)
+            console.warn(msg)
           } else if (event.type === 'error') {
             const msg = `[预览错误] ${event.error.message}`
             logger?.error(msg)
@@ -288,14 +321,18 @@ const COMMANDS = [
           }
         }
       })
-      const shutdown = () => {
+      const shutdown = async () => {
         logger?.info('收到停止信号，正在关闭本地预览服务。')
-        handle.close()
-        logger?.close({ ok: true })
+        await handle.close()
+        closeLoggerOnce()
         process.exit(0)
       }
-      process.once('SIGINT', shutdown)
-      process.once('SIGTERM', shutdown)
+      process.once('SIGINT', () => {
+        void shutdown()
+      })
+      process.once('SIGTERM', () => {
+        void shutdown()
+      })
     }
   },
   {
@@ -336,7 +373,9 @@ const COMMANDS = [
       if (rest[0] === 'draft') {
         draft = true
         target = rest[1]
-        if (rest.length !== 2) throw new Error('用法：node blog.mjs new draft [本地分组/]<文章文件名>')
+        if (rest.length !== 2) {
+          throw new Error('用法：node blog.mjs new draft [本地分组/]<文章文件名>')
+        }
       } else if (rest.length !== 1) {
         throw new Error('用法：node blog.mjs new [本地分组/]<文章文件名>（文件名含空格时请用引号包裹）')
       }
@@ -352,9 +391,11 @@ const COMMANDS = [
      * 写锁释放后再探测运行中的预览端口，准确提示本地网址而不拉长写锁占用时间。
      * 最后修改：第 107 轮对话（2026-12-18 03:06）
      */
-    async afterLock({ result }) {
-      if (!result || result.draft) return
-      const running = await findRunningBlogServers()
+    async afterLock({ paths, result }) {
+      if (!result || result.draft) {
+        return
+      }
+      const running = await findRunningBlogServers({ siteRoot: paths.siteRoot })
       const devPort = running.find((p) => p >= DEFAULT_DEV_PORT && p <= LAST_DEV_PORT)
       if (devPort) {
         console.log(`本地预览网址：http://127.0.0.1:${devPort}${result.route}`)
@@ -373,7 +414,7 @@ const COMMANDS = [
     usage: 'node blog.mjs find <关键词>   （简称：node blog.mjs f <关键词>）',
     /**
      * 只读按关键词搜索文章（支持在 `--` 后传入以 `-` 开头的关键词，如 `find -- -h`）。
-     * 最后修改：第 112 轮对话（2026-12-21 07:45）
+     * 最后修改：第 116 轮对话（2026-12-22 06:59）
      */
     async run({ paths, rest }) {
       const { keyword, draftsOnly } = parseSearchArgs(rest)
@@ -393,7 +434,7 @@ const COMMANDS = [
     usage: 'node blog.mjs list [关键词] [--drafts]   （简称：node blog.mjs ls ...）',
     /**
      * 只读按分类列出全部或匹配文章（与 `find` 共用 `--` 与 `--drafts` 参数解析）。
-     * 最后修改：第 112 轮对话（2026-12-21 07:45）
+     * 最后修改：第 116 轮对话（2026-12-22 06:59）
      */
     async run({ paths, rest }) {
       const { keyword, draftsOnly } = parseSearchArgs(rest)
@@ -430,7 +471,9 @@ const COMMANDS = [
      * 最后修改：第 107 轮对话（2026-12-18 03:06）
      */
     async run({ paths, rest, logger }) {
-      if (rest.length !== 1) throw new Error('用法：node blog.mjs publish <文章文件名>')
+      if (rest.length !== 1) {
+        throw new Error('用法：node blog.mjs publish <文章文件名>')
+      }
       const res = publishArticle(paths, rest[0])
       if (res.alreadyPublished) {
         logger?.info(`publish noop (already public): ${res.id}`)
@@ -474,7 +517,9 @@ const COMMANDS = [
      * 最后修改：第 108 轮对话（2026-12-18 03:54）
      */
     async run({ paths, rest, logger }) {
-      if (rest.length > 1) throw new Error('用法：node blog.mjs undo [步数]（步数为正整数，默认 1）')
+      if (rest.length > 1) {
+        throw new Error('用法：node blog.mjs undo [步数]（步数为正整数，默认 1）')
+      }
       let steps = 1
       if (rest.length === 1) {
         if (!/^[1-9]\d*$/.test(rest[0])) {
@@ -503,7 +548,9 @@ const COMMANDS = [
      * 最后修改：第 107 轮对话（2026-12-18 03:06）
      */
     async run({ paths, rest, logger }) {
-      if (rest.length !== 2) throw new Error('用法：node blog.mjs rename <原文章文件名> <新文章文件名>')
+      if (rest.length !== 2) {
+        throw new Error('用法：node blog.mjs rename <原文章文件名> <新文章文件名>')
+      }
       const res = renameArticle(paths, rest[0], rest[1])
       logger?.info(`renamed article: ${res.oldId} -> ${res.newId} file=${res.relativeFile} updatedLinks=${res.updatedLinks}`)
       console.log(`文章已重命名：${res.oldId} → ${res.newId}`)
@@ -525,7 +572,9 @@ const COMMANDS = [
      * 最后修改：第 107 轮对话（2026-12-18 03:06）
      */
     async run({ paths, rest, logger }) {
-      if (rest.length !== 2) throw new Error('用法：node blog.mjs group <文章文件名> <本地分组路径|.>')
+      if (rest.length !== 2) {
+        throw new Error('用法：node blog.mjs group <文章文件名> <本地分组路径|.>')
+      }
       const res = groupArticle(paths, rest[0], rest[1])
       if (res.unchanged) {
         logger?.info(`group noop: ${res.id} already at ${res.relativeFile}`)
@@ -545,24 +594,31 @@ const COMMANDS = [
     writeLock: true,
     log: true,
     summary: '增量生成静态网站到 dist/（加 --production 使用正式部署路径）',
-    usage: 'node blog.mjs generate [--production]   （简称：node blog.mjs g）\n\n结果：先同步分类，再按依赖增量编译并输出纯静态网站到 site/dist/。',
+    usage: 'node blog.mjs generate [--production] [--skip-taxonomy]   （简称：node blog.mjs g）\n\n结果：默认先同步分类，再按依赖增量编译并输出纯静态网站到 site/dist/；加 --skip-taxonomy 时跳过分类写盘（供线上 CI 使用）。',
     /**
-     * 同步分类（如有改动立刻向终端与日志汇报）并增量构建静态站点，将统计结果写入运行日志。
-     * 最后修改：第 108 轮对话（2026-12-18 04:05）
+     * 按需同步分类（如有改动立刻向终端与日志汇报）并增量构建静态站点，将统计结果写入运行日志。
+     * 最后修改：第 116 轮对话（2026-12-22 06:59）
      */
     async run({ paths, rest, logger }) {
       const production = rest.includes('--production')
-      const extra = rest.filter((arg) => arg !== '--production')
-      if (extra.length) throw new Error(`generate 不识别参数：${extra.join(' ')}`)
+      const skipTaxonomy = rest.includes('--skip-taxonomy')
+      const extra = rest.filter((arg) => arg !== '--production' && arg !== '--skip-taxonomy')
+      if (extra.length) {
+        throw new Error(`generate 不识别参数：${extra.join(' ')}`)
+      }
 
-      const taxSync = applyTaxonomyUpdate(paths)
-      reportTaxonomySyncResult(taxSync, logger, { quietWhenUnchanged: true })
+      if (!skipTaxonomy) {
+        const taxSync = applyTaxonomyUpdate(paths)
+        reportTaxonomySyncResult(taxSync, logger, { quietWhenUnchanged: true })
+      }
       const model = loadSiteModel(paths)
       let basePath = '/'
       let siteUrl = ''
       if (production) {
         const errors = validateSiteConfig(model.site, paths, { requireDeploy: true })
-        if (errors.length) throw new Error(errors.join('\n'))
+        if (errors.length) {
+          throw new Error(errors.join('\n'))
+        }
         basePath = model.site.deploy.basePath
         siteUrl = model.site.deploy.siteUrl
       }
@@ -572,8 +628,15 @@ const COMMANDS = [
         paths,
         basePath,
         siteUrl,
-        theme: createTheme()
+        theme: createTheme(),
+        strictTikz: production,
+        logger
       })
+      for (const item of res.tikzStats.failed ?? []) {
+        const warnMsg = `警告：TikZ 交换图渲染失败（本地生成已显示占位框，正式发布将拦截）：${item.sourceFile || item.hash} -> ${item.error}`
+        logger?.warn(warnMsg)
+        console.warn(warnMsg)
+      }
       const sec = ((performance.now() - t0) / 1000).toFixed(2)
       const summary =
         `静态网站生成完成（${sec} 秒，输出至 dist/，网站路径 ${basePath}）：`
@@ -589,20 +652,33 @@ const COMMANDS = [
     group: '构建与检查',
     writeLock: false,
     log: false,
-    summary: '静态预览最近一次 generate 生成的 dist/',
-    usage: 'node blog.mjs preview',
+    summary: '静态预览最近一次 generate 生成的 dist/（加 --production 模拟线上路径前缀）',
+    usage: 'node blog.mjs preview [--production]',
     /**
-     * 严格只读启动静态构建产物预览服务。
-     * 最后修改：第 107 轮对话（2026-12-18 03:06）
+     * 严格只读启动静态构建产物预览服务（支持 `--production` 使用 `site.yml` 中的部署路径前缀）。
+     * 最后修改：第 116 轮对话（2026-12-22 06:59）
      */
     async run({ paths, rest }) {
-      assertNoArgs('preview', rest)
+      const production = rest.includes('--production')
+      const extra = rest.filter((arg) => arg !== '--production')
+      if (extra.length) {
+        throw new Error(`preview 不识别参数：${extra.join(' ')}`)
+      }
       if (!fs.existsSync(paths.distRoot)) {
         throw new Error('找不到 dist/，请先执行 node blog.mjs g 生成静态网站。')
       }
-      const selection = await selectPort(DEFAULT_PREVIEW_PORT, LAST_PREVIEW_PORT)
+      let basePath = '/'
+      if (production) {
+        const model = loadSiteModel(paths)
+        const errors = validateSiteConfig(model.site, paths, { requireDeploy: true })
+        if (errors.length) {
+          throw new Error(errors.join('\n'))
+        }
+        basePath = model.site.deploy.basePath
+      }
+      const selection = await selectPort(DEFAULT_PREVIEW_PORT, LAST_PREVIEW_PORT, { siteRoot: paths.siteRoot, basePath })
       if (selection.state === 'running') {
-        console.log(`静态预览已经在运行：http://127.0.0.1:${selection.port}/`)
+        console.log(`静态预览已经在运行：http://127.0.0.1:${selection.port}${basePath}`)
         return
       }
       if (selection.state === 'unavailable') {
@@ -612,16 +688,21 @@ const COMMANDS = [
         paths,
         outDir: paths.distRoot,
         port: selection.port,
+        basePath,
         theme: createTheme(),
         watch: false
       })
-      console.log(`静态网站预览已启动：http://127.0.0.1:${selection.port}/`)
-      const shutdown = () => {
-        handle.close()
+      console.log(`静态网站预览已启动：http://127.0.0.1:${selection.port}${handle.basePath}`)
+      const shutdown = async () => {
+        await handle.close()
         process.exit(0)
       }
-      process.once('SIGINT', shutdown)
-      process.once('SIGTERM', shutdown)
+      process.once('SIGINT', () => {
+        void shutdown()
+      })
+      process.once('SIGTERM', () => {
+        void shutdown()
+      })
     }
   },
   {
@@ -633,12 +714,12 @@ const COMMANDS = [
     summary: '停止由本项目启动的本地预览服务',
     usage: 'node blog.mjs close',
     /**
-     * 停止运行中的本项目本地预览服务。
-     * 最后修改：第 107 轮对话（2026-12-18 03:06）
+     * 仅停止运行中属于当前项目目录的本地预览服务。
+     * 最后修改：第 116 轮对话（2026-12-22 06:59）
      */
-    async run({ rest }) {
+    async run({ paths, rest }) {
       assertNoArgs('close', rest)
-      const closed = await closeBlogServers()
+      const closed = await closeBlogServers({ siteRoot: paths.siteRoot })
       if (!closed.length) {
         console.log('本项目没有正在运行的本地预览服务。')
         return
@@ -661,13 +742,19 @@ const COMMANDS = [
     async run({ paths, rest }) {
       const checkMath = rest.includes('--math')
       const extra = rest.filter((arg) => arg !== '--math')
-      if (extra.length) throw new Error(`check 不识别参数：${extra.join(' ')}`)
+      if (extra.length) {
+        throw new Error(`check 不识别参数：${extra.join(' ')}`)
+      }
 
       const model = loadSiteModel(paths)
       const { errors, warnings } = validateSiteModel(model)
-      for (const w of warnings) console.warn(`警告：${w}`)
+      for (const w of warnings) {
+        console.warn(`警告：${w}`)
+      }
       if (errors.length) {
-        for (const e of errors) console.error(`错误：${e}`)
+        for (const e of errors) {
+          console.error(`错误：${e}`)
+        }
         throw new Error(`内容检查发现 ${errors.length} 个错误。`)
       }
       const draftNote = model.draftArticles.length ? `，${model.draftArticles.length} 篇草稿` : ''
@@ -679,6 +766,7 @@ const COMMANDS = [
         for (const article of model.articles) {
           const compiled = compiler.compileDocument({
             markdown: article.body,
+            title: article.title,
             sourceFile: article.file,
             siteRoot: paths.siteRoot,
             skipTikzSvg: true
@@ -688,7 +776,9 @@ const COMMANDS = [
           }
         }
         if (mathIssues.length) {
-          for (const line of mathIssues) console.warn(`公式提示：${line}`)
+          for (const line of mathIssues) {
+            console.warn(`公式提示：${line}`)
+          }
           console.log(`公式扫描完成：共发现 ${mathIssues.length} 处 KaTeX 解析异常（不阻止站点构建）。`)
         } else {
           console.log(`公式扫描通过：全部 ${model.articles.length} 篇文章无 KaTeX 报错。`)
@@ -710,17 +800,20 @@ const COMMANDS = [
      */
     async run({ paths, rest, logger }) {
       assertNoArgs('clean', rest)
-      const running = await findRunningBlogServers()
+      const running = await findRunningBlogServers({ siteRoot: paths.siteRoot })
       if (running.length) {
         throw new Error(`本地预览仍在运行（http://127.0.0.1:${running[0]}/），请先执行 node blog.mjs close 再清理。`)
       }
       const targets = [
         paths.distRoot,
         path.join(paths.cacheRoot, 'build-graph'),
-        path.join(paths.cacheRoot, 'preview-dist')
+        path.join(paths.cacheRoot, 'preview-dist'),
+        path.join(paths.cacheRoot, 'visual-check')
       ]
       for (const target of targets) {
-        if (!fs.existsSync(target)) continue
+        if (!fs.existsSync(target)) {
+          continue
+        }
         fs.rmSync(target, { recursive: true, force: true })
         const rel = path.relative(paths.siteRoot, target)
         logger?.info(`cleaned: ${rel}`)
@@ -742,10 +835,14 @@ const COMMANDS = [
      * 最后修改：第 107 轮对话（2026-12-18 03:06）
      */
     async run({ rest }) {
-      if (rest.length > 1) throw new Error('help 后面最多填写一个命令名称。')
+      if (rest.length > 1) {
+        throw new Error('help 后面最多填写一个命令名称。')
+      }
       if (rest[0]) {
         const cmd = findCommand(rest[0])
-        if (!cmd) throw new Error(`没有名为 ${rest[0]} 的命令。`)
+        if (!cmd) {
+          throw new Error(`没有名为 ${rest[0]} 的命令。`)
+        }
         console.log(cmd.usage)
       } else {
         console.log(formatGeneralHelp())
@@ -757,8 +854,12 @@ const COMMANDS = [
 const COMMAND_MAP = new Map()
 for (const cmd of COMMANDS) {
   COMMAND_MAP.set(cmd.name, cmd)
-  for (const alias of cmd.aliases) COMMAND_MAP.set(alias, cmd)
-  for (const alias of cmd.hiddenAliases ?? []) COMMAND_MAP.set(alias, cmd)
+  for (const alias of cmd.aliases) {
+    COMMAND_MAP.set(alias, cmd)
+  }
+  for (const alias of cmd.hiddenAliases ?? []) {
+    COMMAND_MAP.set(alias, cmd)
+  }
 }
 
 // ============================================================================
