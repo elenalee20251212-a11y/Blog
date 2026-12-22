@@ -1,10 +1,10 @@
 /**
  * @fileoverview Markdown frontmatter 无损改写、站内双括号引用解析以及文件移动/分类改名时的链接批量重写。
  *
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 114 轮对话（2026-12-22 05:15）
  *
  * 本模块位于依赖图第 2 层（仅依赖第 1 层 `fs-safe.mjs`、`markdown-scan.mjs` 与 `yaml`，不跨层调用同层或上层模块），
- * 作为固定边界的黑盒模块向上层提供以下 7 个对外接口：
+ * 作为固定边界的黑盒模块向上层提供以下 6 个对外接口：
  * 1. `updateFrontmatterField`：无损更新单个 YAML frontmatter 字段（保留原字段顺序、注释、引号风格与原文件 CRLF/LF 换行符）；
  * 2. `removeFrontmatterField`：无损删除单个 YAML frontmatter 字段（删光最后一项时生成空属性块而非 `{}`，保留 CRLF/LF 换行符）；
  * 3. `parseWikilinkRaw`：解析 `[[target#heading^block|alias]]` 为结构化字段（支持标题本身含 `#`，如 `[[Note#C# 基础]]`）；
@@ -12,8 +12,7 @@
  * 5. `findWikilinks`：在非代码、非数学公式区域内扫描全部双括号引用与嵌入（正确跳过反斜杠转义 `\![[...]]` 与 `\[[...]]`）；
  * 6. `rewriteLinksForMove`：文件移动/改名或分类网址多步变更时，在非代码、非数学区域内同步改写双括号引用、
  *    普通 Markdown 相对链接（含嵌套图片、带方括号/圆括号/尖括号/特殊字符路径）以及站内绝对路由（含 `/Blog/` 等部署前缀、
- *    无尾斜杠、含 `+`/`&`/`#` 等特殊字符的逐段编解码、编码大小写差异与多步替换串联）；内部自动归一化 `movedFiles` 键，不要求调用方了解内部路径折叠格式；
- * 7. `rebaseRelativeLinks`：临时兼容导出（供尚未进入阶段 5 的 `compiler.mjs` 调用，支持嵌套图片且跳过 `?query`，阶段 5 移除）。
+ *    无尾斜杠、含 `+`/`&`/`#` 等特殊字符的逐段编解码、编码大小写差异与多步替换串联）；内部自动归一化 `movedFiles` 键，不要求调用方了解内部路径折叠格式。
  *
  * 隐藏在模块内部的实现细节（调用方不得直接依赖）：
  * - YAML frontmatter 边界正则、BOM 保留、空文档清理与原换行符恢复逻辑；
@@ -54,10 +53,13 @@ const EXTERNAL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i
 function hasBalancedParens(text) {
   let depth = 0
   for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === '(') depth += 1
-    else if (text[i] === ')') {
+    if (text[i] === '(') {
+      depth += 1
+    } else if (text[i] === ')') {
       depth -= 1
-      if (depth < 0) return false
+      if (depth < 0) {
+        return false
+      }
     }
   }
   return depth === 0
@@ -101,7 +103,9 @@ function matchFrontmatter(markdown) {
 export function updateFrontmatterField(markdown, key, value) {
   const source = String(markdown ?? '')
   const matched = matchFrontmatter(source)
-  if (!matched) throw new Error(`文件缺少开头的 frontmatter 设置区，无法更新字段 ${key}。`)
+  if (!matched) {
+    throw new Error(`文件缺少开头的 frontmatter 设置区，无法更新字段 ${key}。`)
+  }
 
   const doc = YAML.parseDocument(matched.yamlText)
   if (doc.errors?.length) {
@@ -126,13 +130,17 @@ export function updateFrontmatterField(markdown, key, value) {
 export function removeFrontmatterField(markdown, key) {
   const source = String(markdown ?? '')
   const matched = matchFrontmatter(source)
-  if (!matched) return source
+  if (!matched) {
+    return source
+  }
 
   const doc = YAML.parseDocument(matched.yamlText)
   if (doc.errors?.length) {
     throw new Error(`frontmatter YAML 存在语法错误，拒绝删除字段 ${key}：${doc.errors[0].message}`)
   }
-  if (!doc.has(key)) return source
+  if (!doc.has(key)) {
+    return source
+  }
   doc.delete(key)
 
   const body = source.slice(matched.bodyStart)
@@ -224,12 +232,16 @@ export function resolveWikilinkPath(target, sourceFile, siteRoot) {
  */
 function findWikilinkCloseIndex(chunk, start) {
   for (let idx = start; idx < chunk.length; idx += 1) {
-    if (chunk[idx] === '\n' || chunk[idx] === '\r') return -1
+    if (chunk[idx] === '\n' || chunk[idx] === '\r') {
+      return -1
+    }
     if (chunk[idx] === '\\') {
       idx += 1
       continue
     }
-    if (chunk.startsWith(']]', idx)) return idx
+    if (chunk.startsWith(']]', idx)) {
+      return idx
+    }
   }
   return -1
 }
@@ -323,7 +335,9 @@ export function findWikilinks(markdown) {
  */
 function normalizeMovedFilesMap(movedFiles) {
   const normalized = new Map()
-  if (!movedFiles) return normalized
+  if (!movedFiles) {
+    return normalized
+  }
   for (const [oldPath, newPath] of movedFiles.entries()) {
     normalized.set(foldPath(oldPath), path.resolve(newPath))
   }
@@ -418,7 +432,9 @@ function rewriteRelativeMarkdownTarget(rawTarget, { oldSourceFile, newSourceFile
   const splitIdx = rawTarget.search(/[?#]/)
   const rawPath = splitIdx >= 0 ? rawTarget.slice(0, splitIdx) : rawTarget
   const suffix = splitIdx >= 0 ? rawTarget.slice(splitIdx) : ''
-  if (!rawPath) return { changed: false }
+  if (!rawPath) {
+    return { changed: false }
+  }
 
   const hadDotSlash = rawPath.startsWith('./')
   const hadEncodedSpaces = /%20/i.test(rawPath)
@@ -431,7 +447,9 @@ function rewriteRelativeMarkdownTarget(rawTarget, { oldSourceFile, newSourceFile
 
   const finalTarget = movedTarget ?? resolvedTarget
   let nextRel = posixPath(path.relative(path.dirname(newSourceFile), finalTarget))
-  if (!nextRel) nextRel = path.basename(finalTarget)
+  if (!nextRel) {
+    nextRel = path.basename(finalTarget)
+  }
   if (hadDotSlash && !nextRel.startsWith('../') && !nextRel.startsWith('./')) {
     nextRel = `./${nextRel}`
   }
@@ -481,11 +499,15 @@ export function rewriteLinksForMove(markdown, {
   // 1. 先按精确偏移倒序改写 [[wikilink]] 与 ![[embed]]，避免影响后续普通链接偏移。
   const links = findWikilinks(next)
   for (const link of links.reverse()) {
-    if (!link.target || EXTERNAL_SCHEME_RE.test(link.target)) continue
+    if (!link.target || EXTERNAL_SCHEME_RE.test(link.target)) {
+      continue
+    }
     const rootRelative = link.target.startsWith('/')
     const resolvedTarget = resolveWikilinkPath(link.target, oldSourceFile, siteRoot)
     const movedTarget = foldedMovedFiles.get(foldPath(resolvedTarget))
-    if (!movedTarget && (!sourceDirChanged || rootRelative)) continue
+    if (!movedTarget && (!sourceDirChanged || rootRelative)) {
+      continue
+    }
 
     const finalTarget = movedTarget ?? resolvedTarget
     const hadExt = Boolean(path.extname(link.target)) && !/^\.\d+$/.test(path.extname(link.target))
@@ -512,7 +534,9 @@ export function rewriteLinksForMove(markdown, {
 
         if (hasRouteWork && link.target.startsWith('/')) {
           const nextTarget = applySequentialRouteReplacements(link.target, routeReplacements, normalizedBase)
-          if (nextLabel === link.label && nextTarget === link.target) return null
+          if (nextLabel === link.label && nextTarget === link.target) {
+            return null
+          }
           const dest = formatAbsoluteDestination(nextTarget, { hadAngle: link.angleWrapped })
           return `${prefix}[${nextLabel}](${dest}${link.titlePart})`
         }
@@ -530,7 +554,9 @@ export function rewriteLinksForMove(markdown, {
             sourceDirChanged,
             foldedMovedFiles
           })
-          if (!rewritten.changed && nextLabel === link.label) return null
+          if (!rewritten.changed && nextLabel === link.label) {
+            return null
+          }
           const dest = rewritten.changed
             ? formatRelativeDestination(rewritten.pathPart, rewritten.suffix, {
                 hadAngle: link.angleWrapped,
@@ -540,7 +566,9 @@ export function rewriteLinksForMove(markdown, {
           return `${prefix}[${nextLabel}](${dest}${link.titlePart})`
         }
 
-        if (nextLabel === link.label) return null
+        if (nextLabel === link.label) {
+          return null
+        }
         const dest = link.angleWrapped ? `<${link.target}>` : link.target
         return `${prefix}[${nextLabel}](${dest}${link.titlePart})`
       })
@@ -549,44 +577,4 @@ export function rewriteLinksForMove(markdown, {
   }
 
   return next
-}
-
-/**
- * 临时兼容导出：将 Markdown 中的相对链接基准从 `fromDir` 重算为 `toDir`（支持嵌套图片，跳过 `?query`、锚点与外部协议）。
- * 计划在阶段 5 改造 `compiler.mjs` 跨目录嵌入后移除。
- * 最后修改：第 107 轮对话（2026-12-18 03:06）
- *
- * @param {string} markdown Markdown 源文本。
- * @param {string} fromDir 原基准目录。
- * @param {string} toDir 目标基准目录。
- * @returns {string} 重算相对路径后的 Markdown。
- */
-export function rebaseRelativeLinks(markdown, fromDir, toDir) {
-  const prefix = posixPath(path.relative(toDir, fromDir))
-  const rebaseText = (text) =>
-    replaceMarkdownLinks(text, (link) => {
-      const nextLabel = link.label.includes('![') ? rebaseText(link.label) : link.label
-      const target = link.target
-      const isRelative = Boolean(target)
-        && !target.startsWith('/')
-        && !target.startsWith('#')
-        && !target.startsWith('?')
-        && !EXTERNAL_SCHEME_RE.test(target)
-      if (!isRelative && nextLabel === link.label) return null
-      const marker = link.isImage ? '!' : ''
-      if (!isRelative) {
-        const dest = link.angleWrapped ? `<${target}>` : target
-        return `${marker}[${nextLabel}](${dest}${link.titlePart})`
-      }
-      const splitIdx = target.search(/[?#]/)
-      const rawPath = splitIdx >= 0 ? target.slice(0, splitIdx) : target
-      const suffix = splitIdx >= 0 ? target.slice(splitIdx) : ''
-      const rebasedPath = path.posix.join(prefix, rawPath)
-      const dest = formatRelativeDestination(rebasedPath, suffix, {
-        hadAngle: link.angleWrapped,
-        hadEncodedSpaces: /%20/i.test(rawPath)
-      })
-      return `${marker}[${nextLabel}](${dest}${link.titlePart})`
-    })
-  return rebaseText(markdown)
 }

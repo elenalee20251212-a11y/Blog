@@ -5,9 +5,9 @@
  * - 自动扫描全库 `.mjs`/`.js` 脚本并执行 `node --check` 语法校验（不靠手工维护文件清单）；
  * - 自动静态核对四层单向依赖约束（第 1 层零本地依赖、第 2 层仅调第 1 层、第 3 层仅调第 1–2 层、未登记 `core/` 新文件必须显式分层）、
  *   同时识别静态导入与动态 `import()`（先剥离注释防误报）与全库零循环依赖；
- * - 依次运行阶段 1 至 4 及核心/CLI 端到端全部测试套件，任一失败立即中断并返回非零退出码。
+ * - 依次运行阶段 1 至 6 及核心/CLI 端到端全部测试套件，任一失败立即中断并返回非零退出码。
  *
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 114 轮对话（2026-12-22 04:38）
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -218,12 +218,12 @@ function runLayerDependencyCheck() {
 // ============================================================================
 // 2. 顺序运行各阶段测试套件
 // 保障功能：依次执行全部单元测试与端到端测试，任一套件失败立即中止并输出退出状态。
-// 最后修改：第 112 轮对话（2026-12-21 07:45）
+// 最后修改：第 114 轮对话（2026-12-22 05:15）
 // ============================================================================
 
 /**
  * 内部辅助：在独立 Node 子进程中运行单个测试文件，非零退出即抛错中止。
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 114 轮对话（2026-12-22 05:15）
  */
 function runTestFile(relPath) {
   const full = path.join(SITE_ROOT, relPath)
@@ -242,6 +242,7 @@ runTestFile('tests/fs-safe.test.mjs')
 runTestFile('tests/model-scan.test.mjs')
 runTestFile('tests/rewrite-articles.test.mjs')
 runTestFile('tests/taxonomy.test.mjs')
+runTestFile('tests/compiler-build.test.mjs')
 runTestFile('tests/core.test.mjs')
 runTestFile('tests/cli-e2e.test.mjs')
 console.log('\n全部程序自动化测试通过。')

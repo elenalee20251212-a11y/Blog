@@ -1,3 +1,8 @@
+/**
+ * @fileoverview 核心功能端到端回归测试（命名路由、无损 YAML、MPE 隔离、草稿禁嵌入/禁索引/禁站点地图、依赖图增量构建、分类合并与撤销、真实站点校验）。
+ *
+ * 最后修改：第 114 轮对话（2026-12-22 04:38）
+ */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,11 +17,9 @@ import {
   validateArticleName,
   validateSiteModel
 } from '../core/model.mjs'
-import { BuildGraphCache } from '../core/build-graph.mjs'
 import { createCompiler, ensureTikzCache, extractAllTikzBlocks } from '../core/compiler.mjs'
 import { transformOutsideCode } from '../core/markdown-scan.mjs'
 import {
-  rebaseRelativeLinks,
   removeFrontmatterField,
   rewriteLinksForMove,
   updateFrontmatterField
@@ -112,11 +115,22 @@ try {
   const removedYaml = removeFrontmatterField(updatedYaml, 'draft')
   assert.equal(removedYaml, updatedYaml)
 
-  const rebasedSpace = rebaseRelativeLinks('![图](fig1.png)\n```md\n![代码](fig1.png)\n```', '/a/Scholze AG 1', '/a/other')
-  assert.ok(rebasedSpace.includes('![图](<../Scholze AG 1/fig1.png>)'), '含空格的改写路径必须自动加尖括号')
-  assert.ok(rebasedSpace.includes('```md\n![代码](fig1.png)\n```'), '代码块内链接不应被改写')
+  const rewrittenSpace = rewriteLinksForMove(
+    '![图](fig1.png)\n```md\n![代码](fig1.png)\n```',
+    {
+      oldSourceFile: path.join(sandbox, 'a', 'Scholze AG 1', 'Scholze AG 1.md'),
+      newSourceFile: path.join(sandbox, 'a', 'other', 'other.md'),
+      siteRoot: sandbox
+    }
+  )
+  assert.ok(rewrittenSpace.includes('![图](<../Scholze AG 1/fig1.png>)'), '含空格的改写路径必须自动加尖括号')
+  assert.ok(rewrittenSpace.includes('```md\n![代码](fig1.png)\n```'), '代码块内链接不应被改写')
 
-  // 3. MPE 编译器回归测试：[X] 不变复选框、引用块内 $$...$$ 不截断、公式目录、GFM 列表项复选框、草稿禁嵌入
+  // ============================================================================
+  // 3. MPE 编译器回归测试：[X] 不变复选框、引用块内 $$...$$ 不截断、公式目录、GFM 列表项复选框、草稿禁嵌入/禁索引/禁站点地图
+  // 保障功能：验证正文与公式中 `[X]` 隔离、引用块内行间公式不截断、目录公式 HTML、HTML 注释公式隔离与缩进代码块保护。
+  // 最后修改：第 114 轮对话（2026-12-22 05:15）
+  // ============================================================================
   const compiler = await createCompiler({ tikzDir: path.join(sandbox, '.cache', 'tikz'), enableHighlight: false })
   const mathTest = compiler.compileDocument({
     markdown: [
@@ -168,7 +182,14 @@ try {
   assert.ok(trailingTest.html.includes('事实上，这是结论二'), '多行 $$...$$ 闭合行后的同行正文不得被吞掉')
   assert.ok(trailingTest.html.includes('应用长正合序列即可'), '列表项内多行 $$...$$ 闭合行后的同行正文不得被吞掉或错位')
   assert.equal(trailingTest.mathErrors.length, 0, '列表项内 $$...$$ 后跟正文不应触发配对错位报错')
-  assert.ok(!trailingTest.html.includes('katex">z^2') && trailingTest.html.includes('<!-- 隐藏注释 $z^2$ -> SECRET_COMMENT_TEXT -->'), 'HTML 注释内不应触发公式编译')
+  assert.equal((trailingTest.html.match(/class="katex-display"/g) ?? []).length, 3, '仅 3 个真实行间公式块应被 KaTeX 渲染，HTML 注释内不得产生第 4 个')
+  assert.ok(trailingTest.html.includes('<!-- 隐藏注释 $z^2$ -> SECRET_COMMENT_TEXT -->'), 'HTML 注释原文应完整保留')
+  const commentOnlyCompiled = compiler.compileDocument({
+    markdown: '<!-- 隐藏注释 $z^2$ -> SECRET_COMMENT_TEXT -->\n\n可见正文。',
+    sourceFile: path.join(sandbox, 'comment-only.md'),
+    siteRoot: sandbox
+  })
+  assert.equal((commentOnlyCompiled.html.match(/class="katex/g) ?? []).length, 0, '纯 HTML 注释内的 $z^2$ 绝不能被 KaTeX 编译出任何 katex 节点')
   assert.ok(!trailingTest.searchText.includes('SECRET_COMMENT_TEXT'), 'HTML 注释含 > 符号也不得泄漏进搜索文本')
 
   const indentedPreserved = transformOutsideCode(
@@ -198,14 +219,18 @@ try {
   assert.ok(fs.existsSync(path.join(tmpTikzDir, 'keep-hash.svg')))
   assert.ok(!fs.existsSync(path.join(tmpTikzDir, 'stale-hash.svg')))
 
-  // 4. 依赖跟踪增量缓存图：改普通文章只重编 1 篇；改被嵌入文章自动联动重编宿主；改分类标题 0 篇重编
+  // ============================================================================
+  // 4. 依赖跟踪增量缓存图：改普通文章只重编 1 篇；改被嵌入文章自动联动重编宿主；草稿禁嵌入/禁索引/禁站点地图
+  // 保障功能：验证冷构建、无改动全命中缓存、嵌入源变动精准失效宿主且不重编无关文章，以及草稿彻底隔离。
+  // 最后修改：第 114 轮对话（2026-12-22 05:15）
+  // ============================================================================
   const paths = setupSandboxSite()
   const artHost = writeArticle(
     paths,
     'Algebraic Geometry',
     'Scholze AG 1',
     { title: '代数几何 1', date: '2026-12-09', category: 'math/alg/s1' },
-    '正文引用 [[../Lemma Note/Lemma Note]] 并嵌入：\n\n![[../Lemma Note/Lemma Note]]'
+    '正文引用 [[../Lemma Note/Lemma Note]] 并嵌入：\n\n![[../Lemma Note/Lemma Note]]\n\n尝试嵌入草稿：\n\n![[../../Hidden Draft/Hidden Draft]]'
   )
   const artLemma = writeArticle(
     paths,
@@ -230,12 +255,19 @@ try {
   )
 
   const outDir = path.join(sandbox, 'dist')
-  const cold = await buildSite({ paths, outDir, compiler })
+  const cold = await buildSite({ paths, outDir, compiler, siteUrl: 'https://example.github.io/Blog/' })
   assert.equal(cold.cacheStats.misses, 4, '首次冷构建应编译 3 篇公开文章 + 1 个有正文的分类')
   assert.equal(cold.cacheStats.hits, 0)
   assert.ok(fs.existsSync(path.join(outDir, 'articles', 'Scholze AG 1', 'index.html')))
   assert.ok(!fs.existsSync(path.join(outDir, 'articles', 'Hidden Draft', 'index.html')), '草稿不得生成公开页面')
-  assert.ok(fs.readFileSync(path.join(outDir, 'articles', 'Scholze AG 1', 'index.html'), 'utf8').includes('初始引理内容 V1'))
+  const hostHtml = fs.readFileSync(path.join(outDir, 'articles', 'Scholze AG 1', 'index.html'), 'utf8')
+  assert.ok(hostHtml.includes('初始引理内容 V1'))
+  assert.ok(!hostHtml.includes('SECRET_DRAFT'), '公开文章严禁把草稿正文嵌入进 HTML')
+  assert.ok(hostHtml.includes('公开页面不能嵌入草稿内容'), '公开文章嵌入草稿时必须显示拦截提示')
+  const searchIndexRaw = fs.readFileSync(path.join(outDir, 'assets', 'search-index.json'), 'utf8')
+  assert.ok(!searchIndexRaw.includes('Hidden Draft') && !searchIndexRaw.includes('隐藏草稿') && !searchIndexRaw.includes('SECRET_DRAFT'), '草稿绝不能进入搜索索引')
+  const sitemapRaw = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8')
+  assert.ok(!sitemapRaw.includes('Hidden%20Draft') && !sitemapRaw.includes('Hidden Draft'), '草稿绝不能进入站点地图')
 
   // 二次无变化构建：全部命中缓存
   const warm = await buildSite({ paths, outDir, compiler })

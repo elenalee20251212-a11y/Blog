@@ -1,5 +1,5 @@
 /**
- * @fileoverview 阶段 3 黑盒接口回归测试（覆盖 core/rewrite.mjs 全部 7 接口、cli/articles.mjs 全部 5 接口与 cli/commands.mjs 写锁/日志/端口提示）。
+ * @fileoverview 阶段 3 黑盒接口回归测试（覆盖 core/rewrite.mjs 全部 6 接口、cli/articles.mjs 全部 5 接口与 cli/commands.mjs 写锁/日志/端口提示）。
  *
  * 保障覆盖的全部场景：
  * - YAML frontmatter 无损增删（保注释、引号、CRLF/BOM、删光不写 `{}`）、双括号引用解析与反斜杠转义；
@@ -7,7 +7,7 @@
  * - 文章新建/改名/移分组/公开/搜索（本地日期、重名与 `slug` 冲突、防覆盖目录内辅助 `.md`、跨平台分组大小写碰撞、失败完整回滚）；
  * - CLI 统一入口（只读零日志、真实运行端口提示、写锁串行排队、单命令 `valueOptions` 与 `--` 分隔符防 `-h`/`--drafts`/`--dry-run` 误判）。
  *
- * 最后修改：第 112 轮对话（2026-12-21 07:45）
+ * 最后修改：第 114 轮对话（2026-12-22 04:38）
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -19,7 +19,6 @@ import { createSitePaths, loadSiteModel } from '../core/model.mjs'
 import {
   findWikilinks,
   parseWikilinkRaw,
-  rebaseRelativeLinks,
   removeFrontmatterField,
   resolveWikilinkPath,
   rewriteLinksForMove,
@@ -104,11 +103,11 @@ try {
   fs.mkdirSync(sandbox, { recursive: true })
 
   // ============================================================================
-  // 1. core/rewrite.mjs 全部 7 个接口与全部高危边界
+  // 1. core/rewrite.mjs 全部 6 个接口与全部高危边界
   // 保障功能：CRLF/LF 与 BOM 保真、删光最后字段不输出 `{}`、标题含 `#` 解析、
   // 拦截 `\![[...]]` 与 `\[[...]]`、普通未折叠 `movedFiles` 键直接生效、无尾斜杠/小写百分号编码/路径段边界、
-  // 多步 `/Blog/` 串联、`%23`/`%3F`/括号相对路径与 `rebaseRelativeLinks` 跳过 `?query`。
-  // 最后修改：第 107 轮对话（2026-12-18 03:08）
+  // 多步 `/Blog/` 串联、`%23`/`%3F`/括号相对路径改写。
+  // 最后修改：第 114 轮对话（2026-12-22 04:38）
   // ============================================================================
   const crlfDoc = '\uFEFF---\r\n# 保留注释\r\ntitle: "原标题"\r\ndraft: true\r\ncategory: math/alg/s1\r\n---\r\n第一行\r\n第二行\r\n'
   const crlfUpdated = updateFrontmatterField(crlfDoc, 'category', 'math/alg/s2')
@@ -214,14 +213,6 @@ try {
   assert.ok(rewrittenMulti.includes('[![图标](../../New/icon.png)](/Blog/articles/New/)'))
   assert.ok(rewrittenMulti.includes('代码块不动：[s1](/categories/math/alg/s1/) 与 ![图](../Old/fig.png)'))
   assert.ok(rewrittenMulti.includes('公式不动：$[a](../Old/fig.png)$'))
-
-  // rebaseRelativeLinks：支持含 [ ]、嵌套图片，且跳过 ?query
-  const rebased = rebaseRelativeLinks(
-    '![环 $A[X]$](a.png) [![内图](in.png)](?p=2)',
-    path.join(sandbox, 'a', 'b'),
-    path.join(sandbox, 'a')
-  )
-  assert.equal(rebased, '![环 $A[X]$](b/a.png) [![内图](b/in.png)](?p=2)')
 
   // ============================================================================
   // 2. cli/articles.mjs 全部 5 个业务接口、安全拦截与失败完整回滚
