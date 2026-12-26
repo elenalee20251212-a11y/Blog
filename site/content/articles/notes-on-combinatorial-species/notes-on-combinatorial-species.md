@@ -8,9 +8,9 @@ category: miscellaneous/inbox/unclassified
 
 ## 经典生成函数
 
-在初等组合里，我们算计数通常分两套工具：
-- 算**标号对象**（比如标号图、集合划分、置换），用**指数生成函数（EGF）**：$F(z) = \sum_{n \ge 0} a_n \frac{z^n}{n!}$；
-- 算**无标号对象**（忽略顶点标号、只看同构类，比如无标号图、整数分拆），用**普通生成函数（OGF）**：$\widetilde{F}(z) = \sum_{n \ge 0} \tilde{a}_n z^n$。
+在初等组合里, 我们算计数通常分两套工具: 
+- 算**标号对象**（比如标号图、集合划分、置换） , 用**指数生成函数（EGF）**: $F(z) = \sum_{n \ge 0} a_n \frac{z^n}{n!}$；
+- 算**无标号对象**（忽略顶点标号、只看同构类, 比如无标号图、整数分拆）, 用**普通生成函数（OGF）**: $\widetilde{F}(z) = \sum_{n \ge 0} \tilde{a}_n z^n$。
 
 具体来说OGF和EGF的乘法分别满足$$
 \begin{aligned}
@@ -19,7 +19,7 @@ AB&=\sum_{n=0}^\infty \left( \sum_{k=0}^{n} \binom{n}{k} a_k b_{n-k} \right) \fr
 \end{aligned}
 $$
 
-要把一个大小为 $k$ 的结构 $\alpha$ 和一个大小为 $n-k$ 的结构 $\beta$ 拼成一个大小为 $n$ 的组合结构, 如果这个组合结构中的 $n$ 个元素是无序的, 则选定 $\alpha$ 和 $\beta$ 后只有唯一一种拼接方式, 次数总数为 $\sum_{k=0}^{n} a_k b_{n-k}$ ; 反过来如果这个结构有标号集合 $\{1, 2, \dots, n\}$ , 在拼接时, 必须先从这 $n$ 个标号中挑出 $k$ 个分配给 $\alpha$ , 剩下的 $n-k$ 个分配给 $\beta$ , 则此时还需乘以 $\binom{n}{k}$ .
+要把一个大小为 $k$ 的结构 $\alpha$ 和一个大小为 $n-k$ 的结构 $\beta$ 拼成一个大小为 $n$ 的组合结构, 如果这个组合结构中的 $n$ 个元素是无标号的, 则选定 $\alpha$ 和 $\beta$ 后只有唯一一种拼接方式, 次数总数为 $\sum_{k=0}^{n} a_k b_{n-k}$ ; 反过来如果这个结构有标号集合 $\{1, 2, \dots, n\}$ , 在拼接时, 必须先从这 $n$ 个标号中挑出 $k$ 个分配给 $\alpha$ , 剩下的 $n-k$ 个分配给 $\beta$ , 则此时还需乘以 $\binom{n}{k}$ .
 
 对 EGF , 它的复合 $F\circ G$ 含义是先把 $[n]$ 分块, 每个块内分别独立使用 $G$ 的组合结构, 块间使用 $F$ 的组合结构. 如果要把 $k$ 个分别有标号的连通分支无序组装成一个整体, 由于此时处理的是有标号对象, 这些连通分支天然可区分, 从而除以 $k!$ 可以消除分支间的排列顺序，得到 $\frac{G(x)^k}{k!}$ , 再给它乘以 $F$ 中 $\frac{x^k}{k!}$ 系数就得到 $F\circ G$ .
 
@@ -45,12 +45,7 @@ $$
 
 得到 Dobinski 公式：$$B_n=\frac1e\sum_{k=0}^{\infty}\frac{k^n}{k!}$$
 
-传统讲法里，你会不断碰到两个很别扭的问题：
-1. **为什么 EGF 的乘法、复合、求导总能“碰巧”对应组合结构的拼接、分块套娃、标出顶点？** 每次都要重新手算二项式系数 $\binom{n}{k}$ 或分块系数；
-2. **标号计数和无标号计数是彻底割裂的**——尤其是到了**复合**（先分块、每块装一个 $G$-结构、再在块的集合上装一个 $F$-结构）时，EGF 满足 $(F\circ G)(z) = F(G(z))$，但无标号的 OGF **完全不满足** $\widetilde{F\circ G}(z) = \widetilde{F}(\widetilde{G}(z))$！  
-   最直白的反例就是集合划分 $\mathrm{Par}$：把底集分成若干非空块（每块是个无结构集合 $E_+$），块之间无序（外层也是集合 $E$）。标号时 $\mathrm{Par}(z) = e^{e^z - 1}$ 完美成立；但如果对无标号级数硬套 $\widetilde{E}(\widetilde{E_+}(z))$（其中 $\widetilde{E}(z) = \frac{1}{1-z}$，$\widetilde{E_+}(z) = \frac{z}{1-z}$），算出来的是 $\frac{1-z}{1-2z} = 1 + z + 2z^2 + 4z^3 + \cdots$——这是**有序合成** $\widetilde{\mathrm{Comp}}(z)$，而不是**无序整数分拆** $\widetilde{\mathrm{Par}}(z) = \prod_{k \ge 1} \frac{1}{1-z^k}$！
-
-**Joyal（1981）的破局之举**：不要直接在“数列/幂级数”的阴影里摸索，而是把**组合结构本身**形式化为一等数学对象（**combinatorial species**），把对称群的重标作用一并装进去，然后找到一个同时统摄标号与无标号计数的“母级数”！
+接下来考虑把**组合结构本身**形式化为一等数学对象（**combinatorial species**）, 这样能得到一个统摄OGF与EGF的“母级数”.
 
 ## combinatorial species
 
@@ -201,6 +196,8 @@ $$
 
 譬如说考虑这样一个例子, 对无序分拆 $\mathrm{Par} = E \circ E_+$ , 分拆的方法对分拆的对称性有复杂的影响... 至少我们需要全部的 $|F[n]^{\sigma}|$ , 而共轭置换的不动点大小相同 , 这个只取决于 $\sigma$ 所属的共轭类, 也就是只依赖置换的循环型. 
 
+> 对集合划分 $\mathrm{Par}=E\circ E_+$ , 已知 $\widetilde{E}(z) = \frac{1}{1-z}$ 且 $\widetilde{E_+}(z) = \frac{z}{1-z}$ , 它们的OGF复合是$$\widetilde{E}(\widetilde{E_+}(z))=\frac{1-z}{1-2z} = 1 + z + 2z^2 + 4z^3 + \cdots$$这是有序合成 $\widetilde{\mathrm{Comp}}(z)$ 的OGF , 而非无序整数分拆 $\widetilde{\mathrm{Par}}(z) = \prod_{k \ge 1} \frac{1}{1-z^k}$ .
+
 对置换 $\sigma \in S_n$，记 $t_k(\sigma)$ 为 $\sigma$ 中长度为 $k$ 的循环个数. 给每种循环长度 $k$ 分配一个独立变量 $z_k$ , 定义 **循环指标级数（Cycle Index Series, CIS）**：
 $$Z_F(z_1, z_2, \ldots) \;:=\; \sum_{n=0}^{\infty} \frac{1}{n!} \sum_{\sigma \in S_n} |F[n]^\sigma|\, z_1^{t_1(\sigma)} z_2^{t_2(\sigma)} \cdots$$
 
@@ -280,20 +277,3 @@ F(z)&=\sum_{n \ge 0} |F[n]^{\operatorname{id}}|\,  \frac{z^n}{n!}=Z_F(z, 0, 0, \
 **例 3.3** :  "由连通分支无序拼成"的结构会具有 $F = E \circ F^{\mathrm{conn}}$ 形式 ( 比如图 $\mathrm{Graph} = E \circ \mathrm{Graph}^{\mathrm{conn}}$ , 集合划分 $\mathrm{Par} = E \circ E_+$ , 置换 $\mathrm{Perm} = E \circ \mathrm{Cyc}$ ) . 因为 $Z_E = \exp\!\left(\sum_{k \ge 1} \frac{z_k}{k}\right)$，套一次 plethystic 代入就得到$$\log Z_F = \sum_{k \ge 1} \frac{1}{k} Z_{F^{\mathrm{conn}}}(z_k, z_{2k}, \ldots)$$因此得到 $\log F(z) = F^{\mathrm{conn}}(z)$ 和无标号欧拉变换 $\log \widetilde{F}(z) = \sum_{k \ge 1} \frac{1}{k}\widetilde{F^{\mathrm{conn}}}(z^k)$ .
 
 **例 3.4** :  我们希望证明著名的 Cayley 公式, 即 $n$ 个带标号顶点的无根树总数为 $n^{n-2}$ . 前面我们已经得到 $\mathrm{Tree}^{\bullet\bullet} = \mathrm{Lin} \circ \mathrm{Tree}^\bullet$ 和 $\mathrm{End} = \mathrm{Perm} \circ \mathrm{Tree}^\bullet$ , 而 $|\mathrm{Tree}^{\bullet\bullet}[n]|=n^2|\mathrm{Tree}[n]|$ , 同时 $|\mathrm{End}[n]|=n^n$ , 而 $\mathrm{Lin}$ 与 $\mathrm{Perm}$ 的 EGF 相同 ( 有标号时数量相同 ) , 从而立即得到公式. 实际上选定一个 $\mathrm{Lin}[n]$ 和 $\mathrm{Perm}[n]$ 的双射, 甚至可以得到 $n\ne 0$ 时 $\mathrm{Tree}^{\bullet\bullet}[n]$ 和 $\mathrm{End}[n]$ 的显式双射. ( 当然注意到这个例子只依赖 EGF 的复合, 本质和species无关 , 这个显式双射也不可能具有函子性 ).
-
-
-
-
-
-
-
-
-
-
-
-----------------
-把 $F = E \circ F^{\mathrm{conn}}$ 与 $Z_E = \exp\!\left(\sum_{k \ge 1} \frac{z_k}{k}\right)$ 直接代入定理 8.23，**一行取对数**即得定理 8.30 的全部三条：
-$$\log Z_F = \sum_{k \ge 1} \frac{1}{k} Z_{F^{\mathrm{conn}}}(z_k, z_{2k}, \ldots) \quad \Longrightarrow \quad \begin{cases} \log F(z) = F^{\mathrm{conn}}(z) & (z_1=z,\ z_{\ge 2}=0), \\ \log \widetilde{F}(z) = \sum_{k \ge 1} \frac{1}{k} \widetilde{F^{\mathrm{conn}}}(z^k) & (z_k = z^k). \end{cases}$$
-这就完美解释了例 8.26 与例 8.28 的鲜明对照：
-- **有序合成** $\mathrm{Comp} = \mathrm{Lin} \circ E_+$：因为 $Z_{\mathrm{Lin}} = \frac{1}{1-z_1}$ **只含 $z_1$**，所以 $\widetilde{\mathrm{Comp}}(z) = \frac{1}{1 - \widetilde{E_+}(z)} = \frac{1-z}{1-2z}$；
-- **无序划分** $\mathrm{Par} = E \circ E_+$：因为 $Z_E$ 含所有 $z_k$，所以 $\log \widetilde{\mathrm{Par}}(z) = \sum_{k \ge 1} \frac{1}{k}\widetilde{E_+}(z^k) = \sum_{k, j \ge 1} \frac{z^{kj}}{k} = \sum_{j \ge 1} \ln\frac{1}{1-z^j}$，取指数立得整数分拆生成函数 $\prod_{j \ge 1}\frac{1}{1-z^j}$！
