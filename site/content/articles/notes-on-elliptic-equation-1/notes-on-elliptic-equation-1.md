@@ -292,7 +292,7 @@ $$(u * \eta_\varepsilon)(x) = \int_0^\varepsilon \widetilde{\eta}_\varepsilon(r)
 
 **证明**：先证（2）。记 $M := \max_{\overline{\Omega}} u$，$A := \{x \in \Omega : u(x) = M\} \ne \varnothing$。因 $u$ 连续，$A$ 在 $\Omega$ 中相对闭；对任意 $x \in A$ 与 $\overline{B_r(x)} \subset \Omega$，由实心球平均值 $M = u(x) = \frac{1}{|B_r(x)|}\int_{B_r(x)} u \le M$，只要球内有任意一点 $u(y) < M$，由连续性它在一个小邻域内严格小于 $M$，积分平均就会严格小于 $M$，矛盾，故 $B_r(x) \subset A$，$A$ 开。由连通性得 $A = \Omega$。
 
-再推（1）：由 $\overline{\Omega}$ 紧致，$u$ 在某点 $x_0 \in \overline{\Omega}$ 取到最大值 $M$；若 $x_0 \in \Omega$，在 $x_0$ 所在连通分支 $\Omega_0$ 上应用（2）知 $u \equiv M$ 于 $\Omega_0$，由连续性在 $\partial\Omega_0 \subset \partial\Omega$ 上亦取 $M$。$\square$
+再推（1）：由 $\overline{\Omega}$ 紧致，$u$ 在某点 $x_0 \in \overline{\Omega}$ 取到最大值 $M$；若 $x_0 \in \Omega$，在 $x_0$ 所在连通分支 $\Omega_0$ 上应用（2）知 $u \equiv M$ 于 $\Omega_0$，由连续性在 $\partial\Omega_0 \subset \partial\Omega$ ( 这个包含依赖局部连通 ) 上亦取 $M$。$\square$
 
 **定理 4.9（有界域泊松方程唯一性）**：有界开集 $\Omega$ 上 $-\Delta u = f$（于 $\Omega$）、$u = g$（于 $\partial\Omega$）在 $C^2(\Omega)\cap C(\overline{\Omega})$ 中的解至多唯一（对两解之差 $\pm(u_1 - u_2)$ 套定理 4.8(1) 即得）。$\square$
 
