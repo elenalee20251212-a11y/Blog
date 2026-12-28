@@ -271,6 +271,10 @@ $$\phi'(r) = \frac{1}{|\partial B_1(0)|}\int_{\partial B_1(0)} \nabla u(x+r\omeg
 
 若 $\Delta u = 0$，则 $\phi'(r) \equiv 0$，故 $\phi(r) = \lim_{s\to 0^+}\phi(s) = u(x)$；再按球坐标对半径积分 $\int_{B_r(x)} u\,dy = \int_0^r u(x)\,d\alpha_d s^{d-1}\,ds = |B_r(x)|u(x)$，立得实心球平均。反之，反设某点 $\Delta u(x) > 0$，由连续性在充分小球 $B_r(x)$ 上 $\Delta u > 0$，上式给出 $\phi'(r) > 0$，与 $\phi$ 为常数矛盾。$\square$
 
+**推论（$C^2$ 次调和函数的次平均值性质）**：若 $u \in C^2(\Omega)$ 满足 $-\Delta u \le 0$（即 $\Delta u \ge 0$），则上式直接给出 $\phi'(r) \ge 0$，故 $\phi(r)$ 单调不减，从而对一切 $\overline{B_r(x)} \subset \Omega$ 有球面与实心球次平均值不等式
+$$u(x) \le \frac{1}{|\partial B_r(x)|}\int_{\partial B_r(x)} u\,dS, \qquad u(x) \le \frac{1}{|B_r(x)|}\int_{B_r(x)} u\,dy$$
+（将球面次平均值乘 $|\partial B_s(x)|$ 后对 $s \in [0, r]$ 积分即得第二式）。
+
 ## 2. 由平均值性质自然长出的五条核心刚性
 
 ### （一）自动光滑性（命题 4.7）
@@ -294,6 +298,8 @@ $$(u * \eta_\varepsilon)(x) = \int_0^\varepsilon \widetilde{\eta}_\varepsilon(r)
 **证明**：先证（2）。记 $M := \max_{\overline{\Omega}} u$，$A := \{x \in \Omega : u(x) = M\} \ne \varnothing$。因 $u$ 连续，$A$ 在 $\Omega$ 中相对闭；对任意 $x \in A$ 与 $\overline{B_r(x)} \subset \Omega$，由实心球平均值 $M = u(x) = \frac{1}{|B_r(x)|}\int_{B_r(x)} u \le M$，只要球内有任意一点 $u(y) < M$，由连续性它在一个小邻域内严格小于 $M$，积分平均就会严格小于 $M$，矛盾，故 $B_r(x) \subset A$，$A$ 开。由连通性得 $A = \Omega$。
 
 再推（1）：由 $\overline{\Omega}$ 紧致，$u$ 在某点 $x_0 \in \overline{\Omega}$ 取到最大值 $M$；若 $x_0 \in \Omega$，在 $x_0$ 所在连通分支 $\Omega_0$ 上应用（2）知 $u \equiv M$ 于 $\Omega_0$，由连续性在 $\partial\Omega_0 \subset \partial\Omega$ ( 这个包含依赖局部连通 ) 上亦取 $M$。$\square$
+
+**推论（$C^2$ 次调和函数的强/弱最大值原理）**：若 $u \in C^2(\Omega)\cap C(\overline{\Omega})$ 满足 $-\Delta u \le 0$（即 $\Delta u \ge 0$），则上述强最大值原理与完整弱最大值原理 $\max_{\overline{\Omega}} u = \max_{\partial\Omega} u$ 仍原样成立（不含零阶项，无需取 $u^+$）。证明只需把上面实心球平均值换为定理 4.6 推论的实心球次平均值 $M = u(x) \le \frac{1}{|B_r(x)|}\int_{B_r(x)} u \le M$，其余论证一字不变。$\square$
 
 **定理 4.9（有界域泊松方程唯一性）**：有界开集 $\Omega$ 上 $-\Delta u = f$（于 $\Omega$）、$u = g$（于 $\partial\Omega$）在 $C^2(\Omega)\cap C(\overline{\Omega})$ 中的解至多唯一（对两解之差 $\pm(u_1 - u_2)$ 套定理 4.8(1) 即得）。$\square$
 
@@ -371,7 +377,7 @@ $$|u(x_1, \widetilde{x})|^2 = \left|\int_a^{x_1}\partial_{x_1} u(s, \widetilde{x
 **证明**：方程两边乘 $u$ 积分并套格林第一公式（边界项因 $u|_{\partial\Omega} = 0$ 消失），得能量等式
 $$\int_\Omega |\nabla u|^2\,dx + \int_\Omega c(x)|u|^2\,dx = \int_\Omega f u\,dx.$$
 对右端用带参数 Cauchy–Young 不等式 $|fu| \le \frac{1}{2\varepsilon}f^2 + \frac{\varepsilon}{2}u^2$，核心是把右端的 $\frac{\varepsilon}{2}\int u^2$ 吸收回左端：
-1. 有界域时丢去 $\int c|u|^2 \ge 0$，代入 Poincaré 不等式（记 $K = L^2$）得 $\int|\nabla u|^2 \le \frac{1}{2\varepsilon}\int f^2 + \frac{\varepsilon K}{2}\int|\nabla u|^2$；取 $\varepsilon = 1/K$ 移项得 $\int|\nabla u|^2 \le K\int f^2$，再套一次 Poincaré 不等式即证（可取 $C = K(K+1)$）。
+1. 有界域时丢去 $\int c|u|^2 \ge 0$，代入 Poincaré 不等式（记 $K = L^2$）得 $\int|\nabla u|^2 \le \frac{1}{2\varepsilon}\int f^2 + \frac{\varepsilon K}{2}\int|\nabla u|^2$；取 $\varepsilon = 1/K$ 移项得 $\int|\nabla u|^2 \le K\int f^2$，再套一次 Poincaré 不等式 $\int_\Omega |u|^2\,dx \le K\int_\Omega |\nabla u|^2\,dx \le K^2\int_\Omega f^2\,dx$ 并把两式加起来即证（可取 $C = K(K + 1)$）。
 2. $c \ge c_0 > 0$ 时左端自带 $c_0\int|u|^2$，直接取 $\varepsilon = c_0$ 移项吸收即证。$\square$
 
 ## 4.5 $L^\infty$ 稳定性：弱最大值原理、比较原理与屏障函数
@@ -386,6 +392,8 @@ $$\max_{\overline{\Omega}} u \le \max_{\partial\Omega} u^+, \qquad u^+ := \max(u
 再处理一般次解 $Lu \le 0$（注意避开符号陷阱：不能用 $u - \varepsilon|x|^2$，因 $-\Delta(-\varepsilon|x|^2) = +2d\varepsilon > 0$ 符号反了；也不能直接用 $u + \varepsilon|x|^2$，因 $+c\varepsilon|x|^2$ 在 $c$ 大时会抵消 $-2d\varepsilon$）。两种正确做法任选其一：
 - *方法一*：限制到开集 $V := \{x \in \Omega : u(x) > 0\}$ 上丢掉非负项 $cu$ 归约到 $-\Delta u \le 0$，对 $v_\varepsilon := u + \varepsilon|x|^2$ 得 $-\Delta v_\varepsilon = -\Delta u - 2d\varepsilon < 0$，由严格情形（$c \equiv 0$）得 $\max_{\overline{V}} v_\varepsilon = \max_{\partial V} v_\varepsilon$，令 $\varepsilon \to 0^+$ 即证；
 - *方法二*：取足够大的常数 $M$ 使 $\Omega$ 上恒有 $e^{x_1} - M \le 0$，令 $u_\varepsilon := u + \varepsilon(e^{x_1} - M)$，则 $Lu_\varepsilon = Lu - \varepsilon e^{x_1} + c\varepsilon(e^{x_1} - M) < 0$，由严格情形令 $\varepsilon \to 0^+$ 即证。$\square$
+
+**推论（无零阶项 $-\Delta u \le 0$ 的完整弱最大值原理，$+\varepsilon|x|^2$ 直接证明）**：当 $c \equiv 0$ 时不需要 $u^+$，直接有 $\max_{\overline{\Omega}} u = \max_{\partial\Omega} u$。不依赖平均值性质，直接令 $v_\varepsilon := u + \varepsilon|x|^2$，则全区域上严格满足 $-\Delta v_\varepsilon = -\Delta u - 2d\varepsilon < 0$，故 $v_\varepsilon$ 不可能在任何内点取最大值（否则该点处 $-\Delta v_\varepsilon \ge 0$ 矛盾），于是 $\max_{\overline{\Omega}} v_\varepsilon = \max_{\partial\Omega} v_\varepsilon$；令 $\varepsilon \to 0^+$ 即得 $\max_{\overline{\Omega}} u = \max_{\partial\Omega} u$。$\square$
 
 **引理 4.18（比较原理）**：若 $u, v \in C^2(\Omega)\cap C(\overline{\Omega})$ 满足 $Lu \le Lv$ 于 $\Omega$ 且 $u \le v$ 于 $\partial\Omega$，则 $u \le v$ 于 $\overline{\Omega}$（对 $w = u - v$ 应用含零阶项弱最大值原理即得）。$\square$
 
