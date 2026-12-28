@@ -145,7 +145,7 @@ $$\Delta u(x) = \int_{\mathbb{R}^d} \Phi(y)\Delta_x f(x-y)\,dy = \int_{\mathbb{R
 - 球内积分消失：$\left|\int_{B_\varepsilon(0)}\Phi(y)\Delta_y f(x-y)\,dy\right| \le \|\Delta f\|_{L^\infty}\int_{B_\varepsilon(0)}|\Phi(y)|\,dy$。由于 $\Phi \in L^1_{\mathrm{loc}}$，对 $\varepsilon < 1$ 有 $|\Phi|\mathbf{1}_{B_\varepsilon(0)} \le |\Phi|\mathbf{1}_{B_1(0)} \in L^1$ 且几乎处处趋于 $0$，由控制收敛定理得 $\int_{B_\varepsilon(0)}|\Phi(y)|\,dy \to 0$。
 - 球外积分用格林第二公式：$V_\varepsilon$ 的边界由外球面 $\partial B_R(0)$（其上 $f(x-y) = 0$）和内球面 $\partial B_\varepsilon(0)$ 拼成。因为 $\Delta\Phi = 0$ 于 $V_\varepsilon$，体积分彻底消去，只剩内球面 $\partial B_\varepsilon(0)$ 上的两项：
   $$\int_{V_\varepsilon}\Phi(y)\Delta_y f(x-y)\,dy = \int_{\partial B_\varepsilon(0)} \Phi(y)\frac{\partial_y f(x-y)}{\partial\nu}\,dS(y) - \int_{\partial B_\varepsilon(0)} f(x-y)\frac{\partial\Phi}{\partial\nu}(y)\,dS(y).$$
-  **需要注意**：$V_\varepsilon$ 沿内球面 $\partial B_\varepsilon(0)$ 的外法向 $\nu$ 指向小球内部，即 $\nu(y) = -y/\varepsilon$。第一项中，球面积 $d\alpha_d\varepsilon^{d-1}$ 乘以 $|\Phi|$ 在 $d = 1$ 或 $d \ge 3$ 时为 $O(\varepsilon)$、在 $d = 2$ 时为 $O(\varepsilon|\log\varepsilon|)$，故趋于 $0$（详算见附录 A）；第二项中，由统一梯度公式得 $\frac{\partial\Phi}{\partial\nu}(y) = \nabla\Phi(y)\cdot(-y/\varepsilon) = +\frac{1}{d\alpha_d\varepsilon^{d-1}} = \frac{1}{|\partial B_\varepsilon(0)|}$（恰好是球面积的倒数），使第二项正好是负的球面平均 $-\frac{1}{|\partial B_\varepsilon(0)|}\int_{\partial B_\varepsilon(0)} f(x-y)\,dS(y) \to -f(x)$。合并即得 $-\Delta u = f$。$\square$
+  **需要注意**：$V_\varepsilon$ 沿内球面 $\partial B_\varepsilon(0)$ 的外法向 $\nu$ 指向小球内部，即 $\nu(y) = -y/\varepsilon$。第一项中，球面积 $d\alpha_d\varepsilon^{d-1}$ 乘以 $|\Phi|$ 在 $d = 1$ 或 $d \ge 3$ 时为 $O(\varepsilon)$、在 $d = 2$ 时为 $O(\varepsilon|\log\varepsilon|)$，故趋于 $0$（详算见附录 A）；第二项中，因为 $\Phi$ 径向对称，法向导数 $\frac{\partial\Phi}{\partial\nu}$ 在球面 $\partial B_\varepsilon(0)$ 上必为常数，且由基本解的单位通量条件（指向球内恰与球外法向相反）有 $\int_{\partial B_\varepsilon(0)}\frac{\partial\Phi}{\partial\nu}\,dS = +1$，因此 $\frac{\partial\Phi}{\partial\nu}$ 必恒等于球面积的倒数 $\frac{1}{|\partial B_\varepsilon(0)|}$，使第二项正好是负的球面平均 $-\frac{1}{|\partial B_\varepsilon(0)|}\int_{\partial B_\varepsilon(0)} f(x-y)\,dS(y) \to -f(x)$。合并即得 $-\Delta u = f$。$\square$
 
 **注 4.1**：上述证明在 $\Delta\Phi = 0$（$x \ne 0$）之外，只用到了三条对全部维数 $d \ge 1$ 均成立的性质：$\int_{\partial B_r(0)}\frac{\partial\Phi}{\partial n}\,dS = -1$（$n = y/r$ 为球外法向），$\int_{B_r(0)}|\Phi|\,dy \to 0$，$\int_{\partial B_r(0)}|\Phi|\,dS \to 0$（$r \to 0^+$）。
 
@@ -187,14 +187,14 @@ $$\int_{V_\varepsilon} \bigl(\Phi(y-x)(-\Delta u(y)) - u(y)(-\Delta_y\Phi(y-x))\
 令 $\varepsilon \to 0^+$，逐项取极限：
 - 左端体积分：在 $V_\varepsilon$ 上 $\Delta_y\Phi(y - x) = 0$，故只剩 $\int_{V_\varepsilon}\Phi(y - x)(-\Delta u(y))\,dy$；因为 $\Phi \in L^1_{\mathrm{loc}}$ 且 $|\Phi(y-x)\Delta u(y)|\mathbf{1}_{V_\varepsilon} \le \|\Delta u\|_{L^\infty}|\Phi(y-x)| \in L^1(\Omega)$，由控制收敛定理它收敛到 $\int_\Omega \Phi(y-x)(-\Delta u(y))\,dy$。
 - 右端外边界 $\partial\Omega$ 上的积分：与 $\varepsilon$ 无关，原样保留。
-- 右端内球面 $\partial B_\varepsilon(x)$ 上的积分：**需要注意**，挖去小球后区域 $V_\varepsilon$ 沿内球面 $\partial B_\varepsilon(x)$ 的外法向指向小球内部，即 $\nu(y) = -\frac{y-x}{\varepsilon}$。由统一梯度公式 $\nabla_y\Phi(y-x) = -\frac{1}{d\alpha_d}\frac{y-x}{|y-x|^d}$ 与 $\nu$ 点积，得 $\frac{\partial\Phi}{\partial\nu_y}(y-x) = +\frac{1}{d\alpha_d\varepsilon^{d-1}} = \frac{1}{|\partial B_\varepsilon(x)|}$（恰好是球面积的倒数），故 $\int_{\partial B_\varepsilon(x)} u(y)\frac{\partial\Phi}{\partial\nu_y}(y-x)\,dS = \frac{1}{|\partial B_\varepsilon(x)|}\int_{\partial B_\varepsilon(x)} u(y)\,dS \to +u(x)$；另一项满足 $\left|\int_{\partial B_\varepsilon(x)}\Phi(y-x)\frac{\partial u}{\partial\nu}(y)\,dS\right| \le \|Du\|_{L^\infty}\int_{\partial B_\varepsilon(x)}|\Phi(y-x)|\,dS$，由于球面积 $d\alpha_d\varepsilon^{d-1}$ 乘以 $|\Phi|$ 为 $O(\varepsilon)$（$d = 2$ 时为 $O(\varepsilon|\log\varepsilon|)$），故该项趋于 $0$。
+- 右端内球面 $\partial B_\varepsilon(x)$ 上的积分：**需要注意**，挖去小球后区域 $V_\varepsilon$ 沿内球面 $\partial B_\varepsilon(x)$ 的外法向指向小球内部（与球外法向相反）。因为 $\Phi(y - x)$ 关于 $x$ 径向对称，其法向导数 $\frac{\partial\Phi}{\partial\nu_y}(y-x)$ 在球面 $\partial B_\varepsilon(x)$ 上为常数，再由基本解的单位通量条件 $\int_{\partial B_\varepsilon(x)}\frac{\partial\Phi}{\partial\nu_y}(y-x)\,dS = +1$，立知它必恒等于球面积的倒数 $\frac{1}{|\partial B_\varepsilon(x)|}$，故 $\int_{\partial B_\varepsilon(x)} u(y)\frac{\partial\Phi}{\partial\nu_y}(y-x)\,dS = \frac{1}{|\partial B_\varepsilon(x)|}\int_{\partial B_\varepsilon(x)} u(y)\,dS \to +u(x)$；另一项满足 $\left|\int_{\partial B_\varepsilon(x)}\Phi(y-x)\frac{\partial u}{\partial\nu}(y)\,dS\right| \le \|Du\|_{L^\infty}\int_{\partial B_\varepsilon(x)}|\Phi(y-x)|\,dS$，由于球面积 $d\alpha_d\varepsilon^{d-1}$ 乘以 $|\Phi|$ 为 $O(\varepsilon)$（$d = 2$ 时为 $O(\varepsilon|\log\varepsilon|)$），故该项趋于 $0$。
 
 把极限后的外边界积分移到等式另一侧，即得对一切 $u \in C^2(\overline{\Omega})$ 成立的表示式：
 $$u(x) = \int_\Omega \Phi(y-x)(-\Delta u(y))\,dy + \int_{\partial\Omega}\left(\Phi(y-x)\frac{\partial u}{\partial\nu}(y) - u(y)\frac{\partial\Phi}{\partial\nu_y}(y-x)\right)dS(y).$$
 
 **第二步：对调和校正函数 $\phi^x(y)$ 写出对应的零恒等式。**
 
-因 $\phi^x$ 在整个 $\Omega$ 内调和且无奇点，直接对 $u(y)$ 与 $\phi^x(y)$ 在整个 $\Omega$ 上套格林第二公式（左侧因 $\Delta_y\phi^x = 0$ 不再出现 $u(x)$），移项得：
+因 $\phi^x$ 在整个 $\Omega$ 内调和且无奇点，不需要挖去小球，直接对 $u(y)$ 与 $\phi^x(y)$ 在整个 $\Omega$ 上套格林第二公式（由 $\Delta_y\phi^x = 0$ 得 $\int_\Omega \phi^x(y)(-\Delta u(y))\,dy = \int_{\partial\Omega}(u\frac{\partial\phi^x}{\partial\nu_y} - \phi^x\frac{\partial u}{\partial\nu})\,dS$），移项即得：
 $$0 = \int_\Omega \phi^x(y)(-\Delta u(y))\,dy + \int_{\partial\Omega}\left(\phi^x(y)\frac{\partial u}{\partial\nu}(y) - u(y)\frac{\partial\phi^x}{\partial\nu_y}(y)\right)dS(y).$$
 
 **第三步：两式相减，把 $\Phi$ 统一换成 $G$ 并代入边值条件。**
@@ -228,8 +228,9 @@ $$u(x) = \int_{\mathbb{R}^{d-1}} K(x, \widetilde{y})g(\widetilde{y})\,d\widetild
 
 对 $x \in B_R(0)\setminus\{0\}$，取球面反演点 $\overline{x} = \frac{R^2}{|x|^2}x \notin \overline{B_R(0)}$。
 
-**引理 4.3（阿波罗尼斯球 / 圆）**：对 $|y| = R$ 与 $x \ne 0$，有 $\frac{|y - x|}{|y - \overline{x}|} = \frac{|x|}{R}$（$d = 2$ 时即阿波罗尼斯圆）。*证明*：利用 $|y|^2 = R^2,\ \frac{|x|^2}{R^2}\overline{x} = x,\ \frac{|x|^2}{R^2}|\overline{x}|^2 = R^2$ 直接展开：
-$$|y - x|^2 - \frac{|x|^2}{R^2}|y - \overline{x}|^2 = \left(1 - \frac{|x|^2}{R^2}\right)R^2 + |x|^2 - R^2 - 2y\cdot(x - x) = 0. \qquad \square$$
+**引理 4.3（阿波罗尼斯球 / 圆）**：对 $|y| = R$ 与 $x \ne 0$，有 $\frac{|y - x|}{|y - \overline{x}|} = \frac{|x|}{R}$（$d = 2$ 时即阿波罗尼斯圆）。
+
+*证明*：固定球心 $O$、球内点 $x$ 和球面上一点 $y$（若三点共线则显然成立），这三个点确定一个二维平面；而 $\bar{x}$ 就在射线 $Ox$ 上，也落在这个平面里。观察 $\triangle Oxy$ 和 $\triangle Oy\bar{x}$ . 它们在原点 $O$ 处共角：$\angle xOy = \angle yO\bar{x}$ , 而反演点的定义 $\vert{}Ox\vert{}\cdot \vert{}O\bar{x}\vert{} = R^2 = \vert{}Oy\vert{}^2$ 改写一下就是夹角两边的比例相等$$\frac{\vert{}Ox\vert{}}{\vert{}Oy\vert{}} = \frac{\vert{}Oy\vert{}}{\vert{}O\bar{x}\vert{}}$$因此直接有 $\triangle Oxy \sim \triangle Oy\bar{x}$（SAS 相似）。第三条边的比值立刻给出 $$\frac{\vert{}y-x\vert{}}{\vert{}y-\bar{x}\vert{}} = \frac{\vert{}Ox\vert{}}{\vert{}Oy\vert{}} = \frac{\vert{}x\vert{}}{R}$$ $\square$
 
 于是取 $\phi^x(y) = \Phi\!\left(\frac{|x|}{R}(y - \overline{x})\right)$（无论 $d = 2$ 还是 $d \ge 3$ 均在 $B_R(0)$ 内调和，$x = 0$ 时直接取常数 $\phi^0(y) = \Phi(R)$），得 $G(x, y) = \Phi(y - x) - \phi^x(y)$。在 $|y| = R$ 上外法向 $\nu = y/R$，代入统一梯度公式算得球泊松核与**球泊松公式**（具体求导展开见附录 B，对 $x = 0$ 亦吻合）：
 $$K(x, y) = \frac{R^2 - |x|^2}{d\alpha_d R |x - y|^d} \qquad (x \in B_R(0),\ y \in \partial B_R(0)),$$
@@ -307,12 +308,24 @@ $$|\partial_{x_j} v(x_0)| = \frac{1}{|B_s(x_0)|}\left|\int_{B_s(x_0)}\partial_{x
 - $k = 1$：取 $v = u,\ s = r/2$，对球面上每点 $x \in \partial B_{r/2}(x_0)$ 利用 $B_{r/2}(x) \subset B_r(x_0)$ 与 $k = 0$ 情形把 $\|u\|_{L^\infty}$ 换成 $\frac{2^d}{\alpha_d r^d}\|u\|_{L^1(B_r(x_0))}$，即得 $c_1 = \frac{2^{d+1}d}{\alpha_d}$。
 - 一般 $k \ge 2$：写 $D^\alpha u = \partial_{x_j} D^\beta u$，把半径 $r$ 拆成外壳厚 $s$ 与内核 $r - s$，得 $|D^\alpha u(x_0)| \le \frac{d c_{k-1}}{s(r-s)^{d+k-1}}\|u\|_{L^1(B_r(x_0))}$；取近似最优切分 $s = r/k$（把球剥成 $k$ 层等厚薄壳，每层贡献因子 $\sim \frac{dk}{r}$），化简系数即完成归纳（代数验算见附录 C）。$\square$
 
+> 考虑球的泊松核 $K_\rho(x, y) = \frac{\rho^2 - \vert{}x\vert{}^2}{d\alpha_d \rho \vert{}x - y\vert{}^d}$ , 对 $u(x) = \int_{\partial B_\rho(0)} K_\rho(x, y) u(y) \, dS(y)$ 在 $x=0$ 处直接求 $k$ 阶导 $D^\alpha_x$ , 代入公式 $K_\rho(x, y) = \rho^{-(d-1)} K_1(x/\rho, y/\rho)$ , 因为链式法则 $D^\alpha_x K_{\rho}=\rho^{-k}D^\alpha_x K_1$ , 因此$$D^\alpha u(0) = \rho^{-(d-1+k)} \int_{\partial B_\rho(0)} P_\alpha\!\left(\frac{y}{\vert{}y\vert{}}\right) u(y) \, dS(y)$$其中 $P_\alpha(\omega) := \left. D^\alpha_x K_1(x, \omega) \right\vert{}_{x=0}$ . 两边同乘 $\rho^{d-1+k}$，再把半径 $\rho$ 从 $0$ 积到 $r$（左边得到 $\frac{r^{d+k}}{d+k} D^\alpha u(0)$，右边按极坐标直接拼成实心球 $B_r(0)$ 上的体积分），就得到$$D^\alpha u(0) = \frac{d+k}{r^{d+k}} \int_{B_r(0)} P_\alpha\!\left(\frac{y}{\vert{}y\vert{}}\right) u(y) \, dy.$$取绝对值立即有$$\vert{}D^\alpha u(0)\vert{} \le \frac{(d+k) \Vert{}P_\alpha\Vert{}_{L^\infty(S^{d-1})}}{r^{d+k}} \Vert{}u\Vert{}_{L^1(B_r(0))}.$$
+
+> 譬如说 $k=0$ 时 $P_0(\omega) = \frac{1}{d\alpha_d}$ , 乘上 $d$ 恰好是 $\frac{1}{\alpha_d}$ ; $k=1$ 时对 $K_1(x,\omega)$ 求一阶导在 $x=0$ 处得 $P_{e_j}(\omega) = \frac{\omega_j}{\alpha_d}$ , 立刻给出 $\frac{d+1}{\alpha_d}$
+
 由定理 4.12 直接导出四条推论：
 1. **应用 1（实解析性）**：若 $u$ 在 $\Omega$ 中调和，则 $u$ 在 $\Omega$ 中实解析。  
    *核心思路*：仅证 Taylor 级数收敛不足以证解析，必须证 Lagrange 余项 $R_N(x) \to 0$，故在邻域 $B_r(x_0)$ 上套一致界（$r = \frac{1}{4}\operatorname{dist}(x_0, \partial\Omega)$，使 $B_r(x) \subset B_{2r}(x_0)$）。定理 4.12 中最危险的增长因子是 $k^k$，而两条初等不等式——由 $e^k = \sum_{m\ge 0}\frac{k^m}{m!} > \frac{k^k}{k!}$ 得 $k^k < e^k k!$，以及由多项式定理 $d^k = (1+\cdots+1)^k = \sum_{|\alpha|=k}\frac{k!}{\alpha!}$ 得 $k! \le d^k \alpha!$——恰好把 $k^k$ 压成 $(de)^k\alpha!$，彻底抵消 Taylor 展开分母里的 $\alpha!$，从而在足够小的球 $B_\rho(x_0)$ 内直接压出 $|R_N(x)| \le M 2^{-N} \to 0$（精确半径 $\rho$ 见附录 C）。$\square$
 2. **应用 2 — 定理 4.13（Liouville 定理）**：若 $u$ 在 $\mathbb{R}^d$ 中调和且有界，则 $u$ 为常数。  
    *证明*：取 $k = 1$，因 $\|u\|_{L^1(B_r)} \le \alpha_d r^d \|u\|_{L^\infty}$，得 $|\nabla u(x_0)| \le \frac{\sqrt{d}\,c_1\alpha_d}{r}\|u\|_{L^\infty} \to 0$（$r \to \infty$），故 $\nabla u \equiv 0$。$\square$
-3. **补证命题 4.4(3)（半空间有界调和解唯一性，Schwarz 奇反射法）**：设两解之差 $w \in C^2(\mathbb{R}^d_+)\cap C(\overline{\mathbb{R}^d_+})$ 调和有界且 $w(0, \widetilde{x}) = 0$。作关于 $\{x_1 = 0\}$ 的奇延拓 $\widetilde{w}$ 到全空间 $\mathbb{R}^d$（$x_1 < 0$ 时取 $-w(-x_1, \widetilde{x})$）。任取边界点 $x_0 = (0, \widetilde{x}_0)$ 与球 $B_r(x_0)$，用球泊松公式以 $\widetilde{w}|_{\partial B_r(x_0)}$ 造调和函数 $v$；因边值奇对称且球泊松核关于 $x_1 \mapsto -x_1$ 对称，$v$ 也为奇函数故在 $\{x_1 = 0\} \cap B_r(x_0)$ 上取 $0$。于是在有界半圆球 $B_r^+(x_0)$ 上 $v$ 与 $w$ 边界值全同，由定理 4.9 得 $v \equiv w$，再由奇对称得 $v \equiv \widetilde{w}$ 于整个 $B_r(x_0)$。故 $\widetilde{w}$ 全空间调和有界，由定理 4.13 及 $\widetilde{w}(0, \widetilde{x}) = 0$ 得 $w \equiv 0$。$\square$
+3. **补证命题 4.4(3)（半空间有界调和解唯一性，Schwarz 奇反射法）**：设两解之差 $w \in C^2(\mathbb{R}^d_+)\cap C(\overline{\mathbb{R}^d_+})$ 在 $\mathbb{R}^d_+$ 中调和有界且 $w(0, \widetilde{x}) = 0$，要证 $w \equiv 0$。  
+   *整体思路*：想直接套有界域最大值原理（定理 4.9），但半空间无界；想套全空间 Liouville 定理（定理 4.13），但 $w$ 只定义在半空间 $\mathbb{R}^d_+$。既然 $w$ 在边界面 $\{x_1 = 0\}$ 上恒为 $0$，自然考虑关于 $\{x_1 = 0\}$ 做**奇延拓**到全空间 $\mathbb{R}^d$：
+   $$\widetilde{w}(x_1, \widetilde{x}) := \begin{cases} w(x_1, \widetilde{x}), & x_1 \ge 0, \\ -w(-x_1, \widetilde{x}), & x_1 < 0. \end{cases}$$
+   此时 $\widetilde{w}$ 在全空间有界连续，且在上下两个开半空间 $\{x_1 > 0\}$、$\{x_1 < 0\}$ 内显然调和，但**不能直接保证 $\widetilde{w}$ 在折痕 $\{x_1 = 0\}$ 处光滑且调和**。  
+   *如何证明 $\widetilde{w}$ 在折痕上调和*：任取折痕上一点 $x_0 = (0, \widetilde{x}_0)$ 及以它为球心的小球 $B_r(x_0)$。既然已经会用球泊松公式在任意球上求解 Dirichlet 问题，我们取 $\widetilde{w}|_{\partial B_r(x_0)}$ 为边值，造出 $B_r(x_0)$ 内唯一的调和函数：
+   $$v(x) := \int_{\partial B_r(x_0)} K_{B_r(x_0)}(x, y)\,\widetilde{w}(y)\,dS(y), \qquad K_{B_r(x_0)}(x, y) = \frac{r^2 - |x - x_0|^2}{d\alpha_d r\,|x - y|^d}.$$
+   记关于 $\{x_1 = 0\}$ 的反射为 $Rx := (-x_1, \widetilde{x})$。由于球心 $x_0$ 就在折痕上，球泊松核 $K_{B_r(x_0)}(x, y)$ 只依赖 $|x - x_0|$ 与点间距离 $|x - y|$，在反射下严格不变（$K_{B_r(x_0)}(Rx, Ry) = K_{B_r(x_0)}(x, y)$），而边值 $\widetilde{w}(Ry) = -\widetilde{w}(y)$ 是奇函数，作换元 $y = Rz$ 直接算出：
+   $$v(Rx) = \int_{\partial B_r(x_0)} K_{B_r(x_0)}(Rx, Rz)\,\widetilde{w}(Rz)\,dS(z) = -\int_{\partial B_r(x_0)} K_{B_r(x_0)}(x, z)\,\widetilde{w}(z)\,dS(z) = -v(x).$$
+   因此 $v$ 也是奇函数，从而在球内折痕 $B_r(x_0)\cap\{x_1 = 0\}$ 上恒为 $0$（恰好等于 $\widetilde{w}$）。于是分别看 $\widetilde{w}$ 已知调和的两个有界半球 $B_r^+(x_0) := B_r(x_0)\cap\{x_1 > 0\}$ 与 $B_r^-(x_0) := B_r(x_0)\cap\{x_1 < 0\}$：它们的边界都由外半球面（按 $v$ 的构造与 $\widetilde{w}$ 相等）和折痕底面（两者均为 $0$）拼成，故在每个半球上 $v$ 与 $\widetilde{w}$ 均调和且边界值全同，由有界域唯一性（定理 4.9）得 $v \equiv \widetilde{w}$ 于整个 $B_r(x_0)$。这就证明了 $\widetilde{w}$ 在折痕上也调和，从而 $\widetilde{w}$ 在全空间 $\mathbb{R}^d$ 调和有界；由 Liouville 定理（定理 4.13）知 $\widetilde{w}$ 为常数，再由 $\widetilde{w}(0, \widetilde{x}) = 0$ 得 $w \equiv 0$。$\square$
 4. **应用 3 — 命题 4.14**：设 $f \in C_c^2(\mathbb{R}^d)$ 且 $d \ge 3$，则 $-\Delta u = f$ 于 $\mathbb{R}^d$ 的全部有界 $C^2$ 解恰为 $u(x) = (\Phi * f)(x) + c$（$c \in \mathbb{R}$）。  
    *证明*：$d \ge 3$ 时 $\Phi(x) = c_d|x|^{2-d} \to 0$ 保证特解 $\Phi * f$ 有界，任意另一有界解与之差全空间调和有界故为常数。（对比：$d = 2$ 时 $\Phi(x) = -\frac{1}{2\pi}\log|x|$ 在无穷远发散，若 $\int f \ne 0$ 则 $\Phi * f$ 无界。）$\square$
 

@@ -91,7 +91,7 @@ $$u_\varphi(x) := \sup\{v(x) : v \in S_\varphi\}, \qquad x \in \Omega.$$
 
 **证明**：常函数 $w \equiv M$ 是超调和函数且对一切 $v \in S_\varphi$ 满足 $v \le \varphi \le w$ 于 $\partial\Omega$，由引理 4.21 得 $v \le M$ 于 $\Omega$，取上确界得 $m \le u_\varphi \le M$。
 
-固定任意 $x_0 \in \Omega$，取 $r > 0$ 使 $\overline{B_{2r}(x_0)} \subset \Omega$。下面证明 $u_\varphi$ 在较小球 $B := B_r(x_0)$ 上调和（**需要注意**：调和提升必须在**大球 $B_{2r}(x_0)$** 上做，这样后面才能在 $\overline{B_r(x_0)}$ 上安全套用定理 4.12 控住梯度！）：
+固定任意 $x_0 \in \Omega$，取 $r > 0$ 使 $\overline{B_{2r}(x_0)} \subset \Omega$，下面证明 $u_\varphi$ 在较小球 $B := B_r(x_0)$ 上调和。直接对逐点上确界 $u_\varphi$ 算拉普拉斯无从下手，核心思路是先在 $x_0$ 处用单点极大化序列经调和提升抽出一个在 $B_r(x_0)$ 上调和且在 $x_0$ 处追上 $u_\varphi(x_0)$ 的极限函数 $v_* \le u_\varphi$，再证 $v_*$ 在球内其余任意点 $\overline{x}$ 也必追上 $u_\varphi(\overline{x})$（否则再造一个同时压过 $v_*$ 并在 $\overline{x}$ 追上 $u_\varphi(\overline{x})$ 的调和函数 $w_*$，就会在 $x_0$ 处被强最大值原理强制等于 $v_*$）。（**需要注意**：调和提升必须在**大球 $B_{2r}(x_0)$** 上做，这样才能在 $\overline{B_r(x_0)}$ 上安全套用定理 4.12 控住梯度！）
 
 1. **在 $x_0$ 处构造一个击中 $u_\varphi(x_0)$ 的调和极限 $v_*$**：由上确界定义，取 $v_n \in S_\varphi$ 使 $v_n(x_0) \to u_\varphi(x_0)$。将 $v_n$ 替换为 $\max(v_n, m) \in S_\varphi$，不妨设 $m \le v_n \le M$ 于 $\overline{\Omega}$。令 $\widetilde{v}_n \in S_\varphi$ 为 $v_n$ 在**大球 $B_{2r}(x_0)$** 上的调和提升（命题 4.20），则 $v_n(x_0) \le \widetilde{v}_n(x_0) \le u_\varphi(x_0)$，故 $\widetilde{v}_n(x_0) \to u_\varphi(x_0)$。
 
