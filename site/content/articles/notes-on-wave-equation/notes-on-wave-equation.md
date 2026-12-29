@@ -28,7 +28,9 @@ u_t(0, x) = h(x), & x \in \Omega,
 ### 本章高频前置工具（干净黑盒）
 
 1. **傅里叶变换（$\mathbb{R}^d$ 上的 $2\pi$ 约定）**：定义 $\widehat{f}(\xi) := \int_{\mathbb{R}^d} f(x)e^{-2\pi i x\cdot\xi}\,dx$，逆变换 $f(x) = \int_{\mathbb{R}^d}\widehat{f}(\xi)e^{2\pi i x\cdot\xi}\,d\xi$。基本性质：$\widehat{\partial_{x_j} f}(\xi) = 2\pi i\xi_j\widehat{f}(\xi)$，$\widehat{\Delta f}(\xi) = -4\pi^2|\xi|^2\widehat{f}(\xi)$，$\widehat{f * g} = \widehat{f}\widehat{g}$，且在分布意义下 $\int_{\mathbb{R}} e^{2\pi i\xi a}\,d\xi = \delta(a)$。
-2. **球积分对半径求导（余面积公式的特例）**：对连续函数 $f$，球坐标拆成同心球面积分立得
+2. **球积分对半径求导（余面积公式的特例）**：对连续函数 $f$，用球坐标 $y = x + s\omega$（$s \in [0, r],\ \omega \in \partial B_1(0)$）把球体积分拆成同心球面积分：
+   $$\int_{B_r(x)} f(y)\,dy = \int_0^r \left(\int_{\partial B_1(0)} f(x + s\omega)\,s^{d-1}\,dS(\omega)\right)ds = \int_0^r \left(\int_{\partial B_s(x)} f(y)\,dS(y)\right)ds.$$
+   因内层球面积分关于 $s$ 连续，由微积分基本定理对上限 $r$ 求导立得
    $$\frac{d}{dr}\int_{B_r(x)} f(y)\,dy = \int_{\partial B_r(x)} f(y)\,dS(y).$$
 3. **Leibniz 含参积分求导法则**：$\dfrac{d}{dt}\displaystyle\int_0^t F(t, s)\,ds = F(t, t) + \int_0^t \partial_t F(t, s)\,ds$。
 4. **Gronwall 不等式**：若非负函数 $e \in C^1[0, t_0]$ 满足 $e'(t) \le a e(t) + b(t)$（$a \ge 0,\ b \ge 0$），两边乘积分因子 $e^{-at}$ 得 $(e^{-at}e(t))' \le e^{-at}b(t) \le b(t)$，积分立得
@@ -67,13 +69,13 @@ $$\lim_{(t, x)\to(0, x_0)} u(t, x) = g(x_0), \qquad \lim_{(t, x)\to(0, x_0)} u_t
 
 **存在性验证**：直接对公式求二阶偏导即验证 $u \in C^2$、$u_{tt} = u_{xx}$ 以及 $t \to 0^+$ 时的初值极限。（顺带可见：若 $g \in C^k$、$h \in C^{k-1}$，则 $u \in C^k$，一般不会更光滑——波动方程没有光滑化效应。）
 
-**唯一性证明（沿特征线积分两次）**：设 $u \in C^2(\mathbb{R}\times[0, \infty))$ 是任意经典解，记 $v := (\partial_t + \partial_x)u \in C^1$。由 $(\partial_t - \partial_x)v = \Box u = 0$，函数 $v$ 沿特征线 $x + t = c$ 为常数，故存在 $a \in C^1(\mathbb{R})$ 使
+**唯一性证明**：设 $u \in C^2(\mathbb{R}\times[0, \infty))$ 是任意经典解，记 $v := (\partial_t + \partial_x)u \in C^1$。由 $(\partial_t - \partial_x)v = \Box u = 0$，函数 $v$ 沿特征线 $x + t = c$ 为常数，故存在 $a \in C^1(\mathbb{R})$ 使
 $$(\partial_t + \partial_x)u(t, x) = a(x + t).$$
-为沿另一族特征线求 $u$，固定 $x_0 \in \mathbb{R}$ 并令 $\eta(t) := u(t, x_0 + t)$。由链式法则有 $\eta'(t) = (\partial_t + \partial_x)u(t, x_0 + t) = a(x_0 + 2t)$，从 $0$ 积到 $t$（换元 $y = x_0 + 2s$，注意因子 $\frac{1}{2}$）：
-$$u(t, x_0 + t) = u(0, x_0) + \int_0^t a(x_0 + 2s)\,ds = g(x_0) + \frac{1}{2}\int_{x_0}^{x_0 + 2t} a(y)\,dy.$$
-令 $x = x_0 + t$（即 $x_0 = x - t$），记 $A$ 为 $a$ 的一个原函数，得
-$$u(t, x) = g(x - t) + \frac{1}{2}\bigl[A(x + t) - A(x - t)\bigr],$$
-可见任意经典解都必具 $F(x + t) + G(x - t)$ 形式（或者直接代入 $a(y) = u_t(0, y) + u_x(0, y) = h(y) + g'(y)$，上式立刻化为达朗贝尔公式），故经典解唯一。$\square$
+对称地，由 $(\partial_t + \partial_x)[(\partial_t - \partial_x)u] = \Box u = 0$，函数 $(\partial_t - \partial_x)u$ 沿特征线 $x - t = c$ 为常数，故存在 $b \in C^1(\mathbb{R})$ 使
+$$(\partial_t - \partial_x)u(t, x) = b(x - t).$$
+两式相加减，直接解出 $u$ 的两个一阶偏导数：
+$$\partial_t u(t, x) = \frac{1}{2}\bigl[a(x + t) + b(x - t)\bigr], \qquad \partial_x u(t, x) = \frac{1}{2}\bigl[a(x + t) - b(x - t)\bigr].$$
+取原函数 $F'(s) = \frac{1}{2}a(s)$、$G'(s) = -\frac{1}{2}b(s)$，直接求导可知函数 $u(t, x) - F(x + t) - G(x - t)$ 关于 $t$ 与 $x$ 的偏导数恒为零，故为常数 $C$（并入 $F$ 中即可）。由此任意经典解必具 $u(t, x) = F(x + t) + G(x - t)$ 的形式，由前文初值求解即知它必等于达朗贝尔公式，故经典解唯一。$\square$
 
 ## 2. 傅里叶变换视角（高维结构与 $d = 1$ 的显式逆变换）
 
@@ -110,9 +112,9 @@ u_{tt} = u_{xx}, & t > 0,\ x > 0, \\
 u(0, x) = g(x),\quad u_t(0, x) = h(x), & x > 0, \\
 u(t, 0) = 0, & t > 0
 \end{cases}$$
-（要求相容条件 $g(0) = h(0) = 0$；要得 $C^2$ 经典解还需 $g''(0) = 0$）。如何把半直线化回全直线？边界条件 $u(t, 0) = 0$ 天然匹配**奇函数**，因此对 $u, g, h$ 关于原点作奇延拓：
-$$\widetilde{u}(t, x) := \begin{cases} u(t, x), & x \ge 0, \\ -u(t, -x), & x < 0, \end{cases}$$
-类似定义 $\widetilde{g}, \widetilde{h}$。则 $\widetilde{u}$ 满足全直线上的波动方程，初值为 $\widetilde{g}, \widetilde{h}$。套达朗贝尔公式（定理 5.1）：
+（要求相容条件 $g(0) = h(0) = 0$，以及保证 $C^2$ 光滑的 $g''(0) = 0$）。如何把半直线化回全直线？边界条件 $u(t, 0) = 0$ 天然匹配**奇函数**，因此先对初值 $g, h$ 关于原点作奇延拓：
+$$\widetilde{g}(x) := \begin{cases} g(x), & x \ge 0, \\ -g(-x), & x < 0, \end{cases} \qquad \widetilde{h}(x) := \begin{cases} h(x), & x \ge 0, \\ -h(-x), & x < 0. \end{cases}$$
+由相容条件 $g(0) = g''(0) = 0$ 与 $h(0) = 0$，恰有 $\widetilde{g} \in C^2(\mathbb{R})$、$\widetilde{h} \in C^1(\mathbb{R})$（这正是相容条件的来源）。对 $\widetilde{g}, \widetilde{h}$ 套用全直线达朗贝尔公式（定理 5.1）得到经典解 $\widetilde{u} \in C^2(\mathbb{R}\times[0, \infty))$；由 $\widetilde{g}, \widetilde{h}$ 均奇立得 $\widetilde{u}(t, -x) = -\widetilde{u}(t, x)$，从而自动满足边界条件 $\widetilde{u}(t, 0) \equiv 0$。将其限制到 $x \ge 0$ 即得半直线问题的解（唯一性由 §5.4 能量方法或对任意半直线经典解作奇延拓验证同样可得）：
 - 当 $x \ge t > 0$ 时，区间 $[x - t, x + t] \subset [0, \infty)$，不受反射影响，公式与全直线相同；
 - 当 $0 < x < t$ 时，$x - t < 0$，利用 $\widetilde{g}(x - t) = -g(t - x)$ 且 $\widetilde{h}$ 在对称区间 $[x - t, t - x]$ 上积分为 $0$，得：
 $$u(t, x) = \begin{cases}
@@ -164,8 +166,7 @@ $$\begin{cases}
 \widetilde{U}(0, r) = \widetilde{G}(r),\quad \widetilde{U}_t(0, r) = \widetilde{H}(r), & r > 0, \\
 \widetilde{U}(t, 0) = 0, & t > 0.
 \end{cases}$$
-
-套用 §5.1 的半直线奇反射公式，当 $0 < r < t$ 时有
+注意由引理 5.2 中的 $\lim_{r\to 0^+} G'(r) = 0$，恰有 $\widetilde{G}(0) = \widetilde{H}(0) = 0$ 且 $\widetilde{G}''(0) = 2G'(0) = 0$，刚好满足半直线 $C^2$ 奇延拓的相容条件。套用 §5.1 的半直线奇反射公式，当 $0 < r < t$ 时有
 $$\widetilde{U}(t, r) = \frac{1}{2}\bigl[\widetilde{G}(t + r) - \widetilde{G}(t - r)\bigr] + \frac{1}{2}\int_{t-r}^{t+r} \widetilde{H}(s)\,ds.$$
 令 $r \to 0^+$ 还原 $u(t, x) = \lim_{r\to 0^+} U(x; t, r) = \lim_{r\to 0^+}\frac{\widetilde{U}(t, r)}{r}$，右端恰好是导数定义与积分中值极限：
 $$u(t, x) = \widetilde{G}'(t) + \widetilde{H}(t) = \frac{\partial}{\partial t}\left(\frac{t}{|\partial B_t(x)|}\int_{\partial B_t(x)} g(y)\,dS(y)\right) + \frac{t}{|\partial B_t(x)|}\int_{\partial B_t(x)} h(y)\,dS(y).$$
@@ -188,7 +189,7 @@ $$u(t, x) = \overline{u}(t, \overline{x}) = \frac{\partial}{\partial t}\left(\fr
 $$\nabla\gamma(y) = -\frac{y - x}{\sqrt{t^2 - |y - x|^2}} \implies \sqrt{1 + |\nabla\gamma(y)|^2} = \frac{t}{\sqrt{t^2 - |y - x|^2}}.$$
 因 $\overline{g}$ 不依赖 $x_3$，上下两半球贡献相等（因子 $2$），且三维球面积 $|\partial\overline{B}_t| = 4\pi t^2$、二维圆盘面积 $|B_t| = \pi t^2$，故
 $$\frac{t}{4\pi t^2}\int_{\partial\overline{B}_t(\overline{x})} \overline{g}\,d\overline{S} = \frac{t}{4\pi t^2}\int_{B_t(x)} 2 g(y)\frac{t}{\sqrt{t^2 - |y - x|^2}}\,dy = \frac{1}{2\pi}\int_{B_t(x)} \frac{g(y)}{\sqrt{t^2 - |y - x|^2}}\,dy = \frac{t}{2\pi}\int_{B_1(0)} \frac{g(x + tz)}{\sqrt{1 - |z|^2}}\,dz.$$
-（最后一步换元 $y = x + tz,\ dy = t^2 dz$ 把变区域 $B_t(x)$ 拉回单位圆盘 $B_1(0)$，便于对 $t$ 求导！）对其关于 $t$ 求导再换回 $y = x + tz$：
+（被积函数 $(t^2 - |y - x|^2)^{-1/2}$ 在边界 $\partial B_t(x)$ 处发散，无法直接对变区域 $B_t(x)$ 求导，因此最后一步换元 $y = x + tz,\ dy = t^2 dz$ 拉回到固定单位圆盘 $B_1(0)$！）对其关于 $t$ 求导再换回 $y = x + tz$：
 $$\frac{\partial}{\partial t}\left(\frac{t}{2\pi}\int_{B_1(0)} \frac{g(x + tz)}{\sqrt{1 - |z|^2}}\,dz\right) = \frac{1}{2\pi}\int_{B_1(0)} \frac{g(x + tz) + t\nabla g(x + tz)\cdot z}{\sqrt{1 - |z|^2}}\,dz = \frac{1}{2\pi t}\int_{B_t(x)} \frac{g(y) + \nabla g(y)\cdot(y - x)}{\sqrt{t^2 - |y - x|^2}}\,dy.$$
 同理，含 $\overline{h}$ 的项为 $\frac{1}{2\pi}\int_{B_t(x)} \frac{h(y)}{\sqrt{t^2 - |y - x|^2}}\,dy$。利用 $|B_t(x)| = \pi t^2$ 合并写为圆盘平均，即得二维波动方程的**泊松公式（Poisson's formula）**：
 $$u(t, x) = \frac{1}{2|B_t(x)|}\int_{B_t(x)} \frac{t g(y) + t\nabla g(y)\cdot(y - x) + t^2 h(y)}{\sqrt{t^2 - |y - x|^2}}\,dy \qquad (x \in \mathbb{R}^2,\ t > 0)$$
@@ -280,7 +281,7 @@ $$e(t) := \frac{1}{2}\int_{B_{t_0-t}(x_0)} \bigl(|u_t(t, x)|^2 + |\nabla u(t, x)
 
 **命题 5.5（依赖域 / 有限传播速度）**：设 $u \in C^2(\mathbb{R}^d \times [0, \infty))$ 满足 $\Box u = 0$，且在初始底球 $\{t = 0\}\times B_{t_0}(x_0)$ 上 $u = u_t = 0$。则 $u \equiv 0$ 于向后波锥 $C$。
 
-**证明**：对局部能量 $e(t)$ 求导。因积分区域半径 $R(t) = t_0 - t$ 满足 $R'(t) = -1$，由球积分对半径求导（前置工具 2）与格林第一公式：
+**证明**：对局部能量 $e(t)$ 求导。因被积函数与积分球半径 $R(t) = t_0 - t$ 同时含 $t$（$R'(t) = -1$），由二元复合求导、球积分对半径求导（前置工具 2）与格林第一公式：
 $$\begin{aligned}
 e'(t) &= \int_{B_{t_0-t}(x_0)} (u_{tt}u_t + \nabla u\cdot\nabla u_t)\,dx - \frac{1}{2}\int_{\partial B_{t_0-t}(x_0)} \bigl(|u_t|^2 + |\nabla u|^2\bigr)\,dS \\
 &= \int_{B_{t_0-t}(x_0)} u_t\,\Box u\,dx + \int_{\partial B_{t_0-t}(x_0)} \left(\frac{\partial u}{\partial\nu}u_t - \frac{1}{2}|u_t|^2 - \frac{1}{2}|\nabla u|^2\right)dS.
@@ -323,7 +324,7 @@ $$\phi_n := \frac{2}{\pi}\int_0^\pi \phi(y)\sin(ny)\,dy, \qquad \psi_n := \frac{
 直接求解每个模态的二阶 ODE，得到（修正原讲义遗漏的 $\frac{1}{n}$ 因子）：
 $$T_n(t) = \phi_n\cos(nt) + \frac{\psi_n}{n}\sin(nt), \qquad u(t, x) = \sum_{n=1}^\infty \left(\phi_n\cos(nt) + \frac{\psi_n}{n}\sin(nt)\right)\sin(nx).$$
 
-**与达朗贝尔反射公式的等价性**：另一方面，为同时满足 $x = 0$ 与 $x = \pi$ 两端的零边值，先将 $\phi, \psi$ 奇延拓到 $(-\pi, \pi)$，再作 $2\pi$-周期延拓到全直线 $\mathbb{R}$，记为 $\Phi, \Psi$（其傅里叶级数恰好就是 $\Phi(x) = \sum_{n=1}^\infty \phi_n\sin(nx)$ 与 $\Psi(x) = \sum_{n=1}^\infty \psi_n\sin(nx)$）。由达朗贝尔公式（定理 5.1），解也可写为
+**与达朗贝尔反射公式的等价性**：另一方面，为同时满足 $x = 0$ 与 $x = \pi$ 两端的零边值，先将 $\phi, \psi$ 奇延拓到 $(-\pi, \pi)$，再作 $2\pi$-周期延拓到全直线 $\mathbb{R}$，记为 $\Phi, \Psi$（易见 $\Phi(\pi + y) = \Phi(y - \pi) = -\Phi(\pi - y)$，故 $\Phi, \Psi$ 关于 $0$ 与 $\pi$ 均呈奇对称，从而由达朗贝尔公式给出的解自动满足 $u(t, 0) = u(t, \pi) = 0$；且它们的傅里叶级数恰好就是 $\Phi(x) = \sum_{n=1}^\infty \phi_n\sin(nx)$ 与 $\Psi(x) = \sum_{n=1}^\infty \psi_n\sin(nx)$）。由达朗贝尔公式（定理 5.1），解也可写为
 $$u(t, x) = \frac{1}{2}\bigl[\Phi(x + t) + \Phi(x - t)\bigr] + \frac{1}{2}\int_{x-t}^{x+t} \Psi(y)\,dy.$$
 两套表示如何逐项对接？只需两条初等积化和差恒等式（修正原讲义遗漏的 $\frac{1}{2}$ 与符号错误）：
 - 对 $\phi$ 项，由 $\cos(nt)\sin(nx) = \frac{1}{2}\bigl[\sin(n(x + t)) + \sin(n(x - t))\bigr]$，逐项求和立得
@@ -366,4 +367,3 @@ T_n(t) &= \frac{A_n}{n}\int_0^t \sin(\omega s)\sin\bigl(n(t - s)\bigr)\,ds \\
 3. **§5.3（非齐次问题）**：Duhamel 原理把持续源项化为初速度冲量的叠加，推出一维波锥积分与三维推迟势。
 4. **§5.4（一般域与任意维数的能量方法）**：乘子 $u_t$ 配格林第一公式建立总能量守恒（有界域唯一性）与收缩波锥局部能量耗散（任意维数有限传播速度与 Gronwall 局部能量估计）。
 5. **§5.5（模态视角与共振）**：有界区间上分离变量化为固有频率简谐振动，证明与达朗贝尔反射公式等价，并用周期外力共振说明波动方程不满足最大值原理。
-
