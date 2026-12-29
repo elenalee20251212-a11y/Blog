@@ -23,7 +23,13 @@ category: miscellaneous/inbox/unclassified
 除前篇 §4.1–4.5 的结论外，后文将直接调用以下四条基础分析工具：
 
 1. **Arzelà–Ascoli 定理**：设 $K \subset \mathbb{R}^d$ 紧致，函数列 $\{f_n\} \subset C(K)$ 在 $K$ 上**一致有界**且**等度连续**（特别地，若 $f_n \in C^1(K)$ 且 $\sup_n \|\nabla f_n\|_{L^\infty(K)} < \infty$，则由中值定理自动等度连续），则 $\{f_n\}$ 必有子列在 $K$ 上一致收敛。
-2. **标准磨光核的逼近性质**：设 $\eta \in C_c^\infty(B_1(0))$ 为径向对称、非负且 $\int_{B_1(0)} \eta = 1$ 的标准磨光核（§4.3 命题 4.7 已构造），$\eta_\varepsilon(y) := \varepsilon^{-d}\eta(y/\varepsilon)$。对任意 $f \in L^1_{\mathrm{loc}}(\Omega)$，在任意紧子集 $K \Subset \Omega$ 上当 $\varepsilon < \operatorname{dist}(K, \partial\Omega)$ 时，$f * \eta_\varepsilon \in C^\infty(K)$，且当 $\varepsilon \to 0^+$ 时有 $f * \eta_\varepsilon \to f$ 于 $L^1(K)$（并几乎处处收敛）。此外，因 $\eta_\varepsilon(-y) = \eta_\varepsilon(y)$ 偶对称，对支集在 $K$ 内的测试函数有卷积转移等式 $\int \varphi (f * \eta_\varepsilon) = \int (\varphi * \eta_\varepsilon) f$，且 $\|(f * \eta_\varepsilon)\|_{L^1(K)} \le \|f\|_{L^1(K + \overline{B_\varepsilon(0)})}$。
+2. **标准磨光核的逼近性质**：设 $\eta \in C_c^\infty(B_1(0))$ 为径向对称、非负且 $\int_{B_1(0)} \eta = 1$ 的标准磨光核（§4.3 命题 4.7 已构造），$\eta_\varepsilon(y) := \varepsilon^{-d}\eta(y/\varepsilon)$。对任意 $f \in L^1_{\mathrm{loc}}(\Omega)$，在紧子集 $K \Subset \Omega$ 上当 $0 < \varepsilon < \operatorname{dist}(K, \partial\Omega)$ 时，$f * \eta_\varepsilon \in C^\infty(K)$，且当 $\varepsilon \to 0^+$ 时有 $f * \eta_\varepsilon \to f$ 于 $L^1(K)$（并几乎处处收敛）。
+
+   此外，由积分定义与 Fubini 定理立得三条常用规则：（i）**卷积转移等式**：因 $\eta_\varepsilon(-y) = \eta_\varepsilon(y)$ 偶对称，对支集在 $K$ 内的测试函数 $\varphi$，交换积分次序得
+   $$\int \varphi(x)(f * \eta_\varepsilon)(x)\,dx = \iint \varphi(x)f(y)\eta_\varepsilon(x - y)\,dy\,dx = \int f(y)\!\left(\int \varphi(x)\eta_\varepsilon(y - x)\,dx\right)dy = \int (\varphi * \eta_\varepsilon)(y)f(y)\,dy;$$
+   （ii）**$L^1$ 卷积控制**：作换元 $z = x - y$ 并交换积分次序，结合 $\int \eta_\varepsilon = 1$ 得
+   $$\|f * \eta_\varepsilon\|_{L^1(K)} \le \int_{\overline{B_\varepsilon(0)}} \eta_\varepsilon(z)\!\left(\int_K |f(x - z)|\,dx\right)dz \le \|f\|_{L^1(K + \overline{B_\varepsilon(0)})};$$
+   （iii）**卷积与微分的交换律**：对 $\varphi \in C_c^\infty$，在 $(\varphi * \eta_\varepsilon)(x) = \int \varphi(x - z)\eta_\varepsilon(z)\,dz$ 中对 $x$ 求导直接得 $D^\alpha(\varphi * \eta_\varepsilon) = (D^\alpha\varphi) * \eta_\varepsilon$。
 3. **带参数 Cauchy–Young 不等式**：对任意 $a, b \ge 0$ 与 $\varepsilon > 0$，有 $ab \le \frac{1}{2\varepsilon}a^2 + \frac{\varepsilon}{2}b^2$（用于把交叉项里带未知量的平方以小系数 $\varepsilon/2$ 吸收回主能量项）。
 4. **Hilbert 空间的弱序列紧性与闭子空间的弱闭性**：在 Hilbert 空间 $H$ 中，有界序列必有弱收敛子列（见 §4.8.2 定理 4.27 / 命题 4.29）。此外，任何强闭子空间 $M \subset H$ 必在弱收敛下封闭——因为 $M = (M^\perp)^\perp$，若 $v_n \in M$ 且 $v_n \rightharpoonup v_*$，则对任意 $w \in M^\perp$ 有 $\langle v_*, w\rangle = \lim_{n\to\infty}\langle v_n, w\rangle = 0$，故 $v_* \in (M^\perp)^\perp = M$。
 
@@ -203,9 +209,15 @@ $$\int_\Omega \varphi(x)v(x)\,dx \ge \varepsilon\int_{B_\delta(x_0)} \delta^{-d}
 
 **一维非存在反例（原讲义式 4.30）**：设 $a < b < a + 1$，考察
 $$\inf\left\{\int_0^1 \bigl((u'(x))^2 - 1\bigr)^2\,dx : u \in C^1[0, 1],\ u(0) = a,\ u(1) = b\right\}.$$
-被积函数非负，下确界至少为 $0$。考察折线函数
-$$v(x) := \begin{cases} x + a, & 0 \le x < x_0 := \frac{b + 1 - a}{2}, \\ b + (1 - x), & x_0 \le x \le 1. \end{cases}$$
-因 $a < b < a + 1$ 有 $x_0 \in (0, 1)$，两端点恰好接上 $a, b$，除尖点 $x_0$ 外斜率恒为 $\pm 1$；把 $x_0$ 附近任意小邻域磨圆得到 $C^1$ 函数列，其能量趋于 $0$，故下确界恰为 $0$。但**不存在任何 $C^1$ 极小化子**：若 $u \in C^1[0, 1]$ 使积分为 $0$，则连续函数 $u'(x)$ 处处取值 $\pm 1$，由介值定理必恒为 $+1$ 或恒为 $-1$，从而 $|u(1) - u(0)| = 1$，与 $0 < b - a < 1$ 矛盾！反过来，若允许分段 $C^1$ 函数进入定义域，极小化子立即存在（而且此时不唯一，任意斜率在 $\pm 1$ 间折返的折线都是极小化子）。
+被积函数非负，故下确界至少为 $0$。先考察折线函数
+$$v(x) := \begin{cases} x + a, & 0 \le x < x_0 := \dfrac{b + 1 - a}{2}, \\ b + (1 - x), & x_0 \le x \le 1. \end{cases}$$
+因 $a < b < a + 1$ 有 $x_0 \in (0, 1)$，容易验证 $v$ 连续且满足边值 $v(0) = a$、$v(1) = b$；除尖点 $x_0$ 外，$v'(x)$ 在 $[0, x_0)$ 上恒为 $+1$、在 $(x_0, 1]$ 上恒为 $-1$，因此把 $v$ 代入上述积分得值为 $0$。但 $v$ 在 $x_0$ 处有尖点，不属于 $C^1[0, 1]$。
+
+为了说明在 $C^1[0, 1]$ 上下确界仍为 $0$，对充分大的 $n$（使 $[x_0 - \frac{1}{n}, x_0 + \frac{1}{n}] \subset (0, 1)$），只在尖点邻域 $(x_0 - \frac{1}{n}, x_0 + \frac{1}{n})$ 内把 $v$ 的尖角光滑磨圆为 $u_n \in C^1[0, 1]$，使其导数在邻域内从 $+1$ 连续过渡到 $-1$（保持 $|u_n'| \le 1$）、在邻域外与 $v$ 相同（仍满足 $u_n(0) = a,\ u_n(1) = b$）。此时邻域外被积函数恒为 $0$、邻域内被积函数不超过 $1$，故
+$$0 \le \int_0^1 \bigl((u_n'(x))^2 - 1\bigr)^2\,dx = \int_{x_0 - 1/n}^{x_0 + 1/n} \bigl((u_n'(x))^2 - 1\bigr)^2\,dx \le \frac{2}{n} \to 0,$$
+因此下确界恰为 $0$。
+
+但**不存在任何 $C^1[0, 1]$ 极小化子**：若 $u \in C^1[0, 1]$ 使积分为 $0$，则由连续性必处处有 $u'(x) = \pm 1$；再由连续函数 $u'$ 的介值定理，$u'$ 必恒为 $+1$ 或恒为 $-1$，从而 $|u(1) - u(0)| = 1$，与 $0 < b - a < 1$ 矛盾。反过来，若允许分段 $C^1$ 函数进入定义域，折线 $v$ 本身就是极小化子（且此时不唯一，任意斜率在 $\pm 1$ 间折返的折线都使积分为 $0$）。
 
 这一反例指明了走出困境的唯一出路：**必须先扩大导数与函数空间的概念（弱导数与 Sobolev 空间），让极小化序列的极限落在空间内部找到“弱极小化子 / 弱解”，再把“弱解是否光滑（正则性）”拆作独立问题处理。**
 
@@ -217,7 +229,15 @@ $$v(x) := \begin{cases} x + a, & 0 \le x < x_0 := \frac{b + 1 - a}{2}, \\ b + (1
 
 **定义（弱导数与弱解）**：设 $u, v \in L^1_{\mathrm{loc}}(\Omega)$。若对一切紧支集光滑测试函数 $\varphi \in C_c^\infty(\Omega)$ 均有
 $$\int_\Omega v(x)\varphi(x)\,dx = (-1)^{|\alpha|}\int_\Omega u(x)D^\alpha\varphi(x)\,dx,$$
-则称 $v$ 为 $u$ 的 $\alpha$ 阶**弱导数**，记作 $D^\alpha u = v$（动机：当 $u$ 光滑时，这就是分部积分，且因 $\varphi$ 在边界附近恒为零，所有边界项自动消失；由变分法基本引理的 $L^1_{\mathrm{loc}}$ 版本，弱导数在几乎处处意义下唯一）。
+则称 $v$ 为 $u$ 的 $\alpha$ 阶**弱导数**，记作 $D^\alpha u = v$（动机：当 $u$ 光滑时，这就是分部积分，且因 $\varphi$ 在边界附近恒为零，所有边界项自动消失；由下面变分法基本引理的 $L^1_{\mathrm{loc}}$ 版本，弱导数在几乎处处意义下唯一）。
+
+**引理 4.25 推广（变分法基本引理的 $L^1_{\mathrm{loc}}$ 版本）**：设 $f \in L^1_{\mathrm{loc}}(\Omega)$ 满足 $\int_\Omega f(x)\varphi(x)\,dx = 0$ 对一切 $\varphi \in C_c^\infty(\Omega)$ 成立，则 $f = 0$ 几乎处处成立于 $\Omega$。
+
+*证明*：任取紧子集 $K \Subset \Omega$ 与 $0 < \varepsilon < \operatorname{dist}(K, \partial\Omega)$。对每个固定点 $x \in K$，函数 $y \mapsto \eta_\varepsilon(x - y)$ 本身属于 $C_c^\infty(\Omega)$，直接将其作为测试函数代入假设，即得磨光函数在 $K$ 上恒为零：
+$$(f * \eta_\varepsilon)(x) = \int_\Omega f(y)\eta_\varepsilon(x - y)\,dy = 0, \qquad \forall x \in K.$$
+由磨光核的 $L^1$ 逼近性质（前置工具 2），$f * \eta_\varepsilon \to f$ 于 $L^1(K)$（$\varepsilon \to 0^+$），于是
+$$\|f\|_{L^1(K)} = \lim_{\varepsilon\to 0^+}\|f - f * \eta_\varepsilon\|_{L^1(K)} = 0,$$
+故 $f = 0$ 几乎处处成立于 $K$。用可数个递增紧集 $K_n \Subset \Omega$ 穷竭 $\Omega$（可数个零测集的并仍为零测集），即证 $f = 0$ 几乎处处成立于 $\Omega$。$\square$
 
 相应地，称 $u \in L^1_{\mathrm{loc}}(\Omega)$ 是泊松方程 $-\Delta u = f$ 的**弱解**，若对一切 $\varphi \in C_c^\infty(\Omega)$ 均有
 $$\int_\Omega u(x)\Delta\varphi(x)\,dx + \int_\Omega f(x)\varphi(x)\,dx = 0$$
@@ -237,7 +257,7 @@ $$\int_\Omega u(x)\Delta\varphi(x)\,dx + \int_\Omega f(x)\varphi(x)\,dx = 0$$
 
 **证明**：核心想法是用标准磨光核 $\eta_\varepsilon$ 把粗糙的 $u$ 卷积变光滑为 $u_\varepsilon := u * \eta_\varepsilon$，验证 $u_\varepsilon$ 经典调和，再取极限回传给 $u$。
 
-任取闭球 $K = \overline{B_r(x_0)}$ 使 $\overline{B_{3r}(x_0)} \subset \Omega$，并记 $V := B_{2r}(x_0)$、$K_2 := \overline{B_{3r}(x_0)}$（三层同心球依次用于取一致收敛、容纳导数估计的半径 $r$ 球、以及容纳半径 $\varepsilon < r$ 的磨光支集）。对 $0 < \varepsilon < r$，$u_\varepsilon$ 在 $V$ 上有定义且属于 $C^\infty(V)$。对任意 $\varphi \in C_c^\infty(V)$，有 $\varphi * \eta_\varepsilon \in C_c^\infty(\Omega)$，由卷积偶对称与微分可移到光滑核上：
+任取闭球 $K = \overline{B_r(x_0)}$ 使 $\overline{B_{3r}(x_0)} \subset \Omega$，并记 $V := B_{2r}(x_0)$、$K_2 := \overline{B_{3r}(x_0)}$（三层同心球依次用于取一致收敛、容纳导数估计的半径 $r$ 球、以及容纳半径 $\varepsilon < r$ 的磨光支集）。对 $0 < \varepsilon < r$，$u_\varepsilon$ 在 $V$ 上有定义且属于 $C^\infty(V)$。对任意 $\varphi \in C_c^\infty(V)$，有 $\varphi * \eta_\varepsilon \in C_c^\infty(\Omega)$。依次套用分部积分、磨光核的卷积转移等式（前置工具 2）以及卷积与微分的交换律 $(\Delta\varphi) * \eta_\varepsilon = \Delta(\varphi * \eta_\varepsilon)$：
 $$\int_V \varphi \Delta u_\varepsilon\,dx = \int_V (\Delta\varphi) u_\varepsilon\,dx = \int_\Omega (\Delta\varphi * \eta_\varepsilon) u\,dx = \int_\Omega \Delta(\varphi * \eta_\varepsilon) u\,dx = 0$$
 （最后一步用到 $\Delta u = 0$ 的弱解定义）。由变分法基本引理（引理 4.25），$u_\varepsilon$ 在 $V = B_{2r}(x_0)$ 内经典调和（同理可见一般地若弱导数 $D^\alpha u$ 存在，则 $D^\alpha(u * \eta_\varepsilon) = (D^\alpha u) * \eta_\varepsilon$）。
 
