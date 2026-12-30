@@ -53,14 +53,14 @@ u(0, x) = g(x),\quad u_t(0, x) = h(x), & x \in \mathbb{R}^d.
 $$\Box = \partial_{tt} - \partial_{xx} = (\partial_t - \partial_x)(\partial_t + \partial_x) = (\partial_t + \partial_x)(\partial_t - \partial_x).$$
 回忆一阶输运方程 $(\partial_t + \partial_x)w = 0$ 的含义：沿直线 $x - t = c$，全导数 $\frac{d}{dt}w(t, c + t) = (w_t + w_x)(t, c + t) = 0$，故 $w$ 沿特征线 $x - t = c$ 恒为常数，即 $w(t, x) = G(x - t)$（向右以速度 $1$ 平移的行波）；同理 $(\partial_t - \partial_x)w = 0$ 的一般解是向左传播的行波 $F(x + t)$。
 
-因此，任何形如 $u(t, x) = F(x + t) + G(x - t)$（$F, G \in C^2(\mathbb{R})$）的左右行波之和都满足 $u_{tt} = u_{xx}$。代入初值条件：
-$$\begin{cases}
-F(x) + G(x) = g(x), \\
-F'(x) - G'(x) = h(x).
-\end{cases}$$
-第二式从 $0$ 积到 $x$ 得 $F(x) - G(x) = \int_0^x h(y)\,dy + C$，与第一式相加减解出 $F, G$（常数 $C$ 在 $F(x+t) + G(x-t)$ 中恰好抵消）：
-$$F(x) = \frac{1}{2}g(x) + \frac{1}{2}\int_0^x h(y)\,dy + \frac{C}{2}, \qquad G(x) = \frac{1}{2}g(x) - \frac{1}{2}\int_0^x h(y)\,dy - \frac{C}{2}.$$
-代回 $u(t, x) = F(x + t) + G(x - t)$，立得一维波动方程的显式解：
+因此，任何形如 $u(t, x) = F(x + t) + G(x - t)$（$F, G \in C^2(\mathbb{R})$）的左右行波之和都满足 $u_{tt} = u_{xx}$。初值条件 $u(0, x) = g(x)$、$u_t(0, x) = h(x)$ 直接给出和与差的刻画：
+$$F(x) + G(x) = g(x), \qquad (F - G)'(x) = h(x).$$
+无需单独解出 $F, G$（从而避免引入人为的积分下限和待定常数），只需把 $F(x + t) + G(x - t)$ 对称拆成 $F + G$ 与 $F - G$ 两部分：
+$$\begin{aligned}
+F(x + t) + G(x - t) &= \frac{1}{2}\Bigl[(F + G)(x + t) + (F + G)(x - t)\Bigr] + \frac{1}{2}\Bigl[(F - G)(x + t) - (F - G)(x - t)\Bigr] \\
+&= \frac{1}{2}\bigl[g(x + t) + g(x - t)\bigr] + \frac{1}{2}\int_{x-t}^{x+t} h(y)\,dy,
+\end{aligned}$$
+一步即得一维波动方程的显式解：
 
 **定理 5.1（达朗贝尔公式 / d'Alembert's Formula）**：设 $g \in C^2(\mathbb{R})$，$h \in C^1(\mathbb{R})$。则
 $$u(t, x) = \frac{1}{2}\bigl[g(x - t) + g(x + t)\bigr] + \frac{1}{2}\int_{x-t}^{x+t} h(y)\,dy$$
@@ -92,7 +92,9 @@ $$u(t, \cdot) = \bigl[\cos(2\pi|\xi|t)\bigr]^\vee * g + \left[\frac{\sin(2\pi|\x
 - 注意 $\dfrac{\sin(2\pi\xi t)}{2\pi\xi} = \displaystyle\int_0^t \cos(2\pi\xi s)\,ds$，交换积分次序得
   $$\left[\frac{\sin(2\pi|\xi|t)}{2\pi|\xi|}\right]^\vee(x) = \int_0^t \frac{1}{2}\bigl[\delta(x + s) + \delta(x - s)\bigr]\,ds = \frac{1}{2}\mathbf{1}_{\{0 \le -x \le t\}} + \frac{1}{2}\mathbf{1}_{\{0 \le x \le t\}} = \frac{1}{2}\mathbf{1}_{[-t, t]}(x).$$
 
-与 $g, h$ 做卷积，立刻再次得到达朗贝尔公式。然而当 $d \ge 2$ 时，乘子只依赖径向频率 $|\xi|$（具有旋转对称性），直接计算高维逆傅里叶变换并不平凡——这促使我们在 §5.2 改用**球面平均法**，利用同样的旋转对称性把高维方程化回一维。
+与 $g, h$ 做卷积，立刻再次得到达朗贝尔公式。*(顺带注意一个对任意维数都成立的结构规律——**Stokes 规则**：若 $v$ 解初值为 $(0, f)$ 的齐次波动方程，则 $v_t$ 自动解初值为 $(f, 0)$ 的齐次波动方程，因为 $v_t(0) = f$ 且 $v_{tt}(0) = \Delta v(0) = 0$。因此，$g$ 项的解算子永远是 $h$ 项解算子关于 $t$ 的导数——上面傅里叶乘子的 $\cos(2\pi|\xi|t) = \partial_t\frac{\sin(2\pi|\xi|t)}{2\pi|\xi|}$，以及后文的达朗贝尔、基尔霍夫、泊松公式全遵循同一结构。)*
+
+然而当 $d \ge 2$ 时，乘子只依赖径向频率 $|\xi|$（具有旋转对称性），直接计算高维逆傅里叶变换并不平凡——这促使我们在 §5.2 改用**球面平均法**，利用同样的旋转对称性把高维方程化回一维。
 
 ## 3. 达朗贝尔公式的三个直接应用
 
@@ -114,7 +116,9 @@ u(t, 0) = 0, & t > 0
 \end{cases}$$
 （要求相容条件 $g(0) = h(0) = 0$，以及保证 $C^2$ 光滑的 $g''(0) = 0$）。如何把半直线化回全直线？边界条件 $u(t, 0) = 0$ 天然匹配**奇函数**，因此先对初值 $g, h$ 关于原点作奇延拓：
 $$\widetilde{g}(x) := \begin{cases} g(x), & x \ge 0, \\ -g(-x), & x < 0, \end{cases} \qquad \widetilde{h}(x) := \begin{cases} h(x), & x \ge 0, \\ -h(-x), & x < 0. \end{cases}$$
-由相容条件 $g(0) = g''(0) = 0$ 与 $h(0) = 0$，恰有 $\widetilde{g} \in C^2(\mathbb{R})$、$\widetilde{h} \in C^1(\mathbb{R})$（这正是相容条件的来源）。对 $\widetilde{g}, \widetilde{h}$ 套用全直线达朗贝尔公式（定理 5.1）得到经典解 $\widetilde{u} \in C^2(\mathbb{R}\times[0, \infty))$；由 $\widetilde{g}, \widetilde{h}$ 均奇立得 $\widetilde{u}(t, -x) = -\widetilde{u}(t, x)$，从而自动满足边界条件 $\widetilde{u}(t, 0) \equiv 0$。将其限制到 $x \ge 0$ 即得半直线问题的解（唯一性由 §5.4 能量方法或对任意半直线经典解作奇延拓验证同样可得）：
+由相容条件 $g(0) = g''(0) = 0$ 与 $h(0) = 0$，恰有 $\widetilde{g} \in C^2(\mathbb{R})$、$\widetilde{h} \in C^1(\mathbb{R})$（这正是相容条件的来源）。对 $\widetilde{g}, \widetilde{h}$ 套用全直线达朗贝尔公式（定理 5.1）得到经典解 $\widetilde{u} \in C^2(\mathbb{R}\times[0, \infty))$；由 $\widetilde{g}, \widetilde{h}$ 均奇立得 $\widetilde{u}(t, -x) = -\widetilde{u}(t, x)$，从而自动满足边界条件 $\widetilde{u}(t, 0) \equiv 0$，限制回 $x \ge 0$ 即得解。
+
+反过来，对**任意**半直线经典解 $u \in C^2(\overline{\mathbb{R}_+}\times[0, \infty))$，由边界条件 $u(t, 0) \equiv 0$ 沿边界求导得 $u_{tt}(t, 0) = 0$，再由方程 $u_{xx} = u_{tt}$ 立得 $u_{xx}(t, 0) = 0$；因此将 $u$ 奇延拓为 $\widetilde{u}$ 后，不仅 $\widetilde{u}$ 连续、一阶导数 $\partial_x\widetilde{u}$ 自动连续，二阶导数 $\partial_{xx}\widetilde{u}$ 在 $x = 0$ 处也连续（左右极限均为 $0$），故 $\widetilde{u} \in C^2(\mathbb{R}\times[0, \infty))$ 是全直线波动方程的经典解。由全直线唯一性（定理 5.1），半直线经典解**必然唯一且等于下式**：
 - 当 $x \ge t > 0$ 时，区间 $[x - t, x + t] \subset [0, \infty)$，不受反射影响，公式与全直线相同；
 - 当 $0 < x < t$ 时，$x - t < 0$，利用 $\widetilde{g}(x - t) = -g(t - x)$ 且 $\widetilde{h}$ 在对称区间 $[x - t, t - x]$ 上积分为 $0$，得：
 $$u(t, x) = \begin{cases}
@@ -143,22 +147,25 @@ U(x; 0, r) = G(x; r),\quad U_t(x; 0, r) = H(x; r), & r > 0,
 \end{cases}$$
 且 $\lim_{r\to 0^+} U_r(x; t, r) = 0$。（注意 $U_{rr} + \frac{d-1}{r}U_r = r^{1-d}(r^{d-1}U_r)_r$ 正是球对称函数 $\varphi(|x|)$ 的拉普拉斯算子 $\Delta\varphi$。）
 
-**证明**：略去固定的 $x$，作换元 $y = x + r\omega$（$\omega \in \partial B_1(0)$）拉回到单位球面。与 §4.3 平均值性质（定理 4.6）的求导完全相同，链式法则配散度定理给出
-$$U_r(t, r) = \frac{1}{|\partial B_1|}\int_{\partial B_1} \nabla u(t, x + r\omega)\cdot\omega\,dS(\omega) = \frac{r}{|\partial B_1|}\int_{B_1}\Delta u(t, x + r\omega)\,d\omega = \frac{1}{d\alpha_d r^{d-1}}\int_{B_r(x)} \Delta u(t, y)\,dy.$$
-由此立见两点：
-1. 因 $|B_r(x)| = \alpha_d r^d$，右端为 $\frac{r}{d|B_r(x)|}\int_{B_r(x)}\Delta u\,dy$，由 $u \in C^2$ 得 $\lim_{r\to 0^+} U_r(t, r) = 0$；
-2. 将 $\Delta u = u_{tt}$ 代入并两边乘以 $r^{d-1}$，得
-   $$r^{d-1} U_r(t, r) = \frac{1}{d\alpha_d}\int_{B_r(x)} u_{tt}(t, y)\,dy.$$
-   两边关于 $r$ 求导，右端套用球积分求导（前置工具 2）并回忆 $|\partial B_r(x)| = d\alpha_d r^{d-1}$：
-   $$(r^{d-1} U_r)_r = \frac{1}{d\alpha_d}\int_{\partial B_r(x)} u_{tt}(t, y)\,dS(y) = r^{d-1}\cdot\frac{1}{|\partial B_r(x)|}\int_{\partial B_r(x)} u_{tt}(t, y)\,dS(y) = r^{d-1} U_{tt}.$$
+**证明（球面总通量 $=$ 球内总散度）**：略去固定的 $x$，作换元 $y = x + r\omega$（$\omega \in \partial B_1(0)$）拉回到单位球面并对 $r$ 求导，再换回球面 $\partial B_r(x)$（其中外法向 $\nu(y) = \omega$）：
+$$U_r(t, r) = \frac{1}{|\partial B_1|}\int_{\partial B_1} \nabla u(t, x + r\omega)\cdot\omega\,dS(\omega) = \frac{1}{|\partial B_r(x)|}\int_{\partial B_r(x)} \nabla u(t, y)\cdot\nu(y)\,dS(y).$$
+也就是说，**$U_r(t, r)$ 恰好是梯度场 $\nabla u$ 穿过球面 $\partial B_r(x)$ 的平均外通量**，从而 $|\partial B_r|\,U_r$ 就是穿过球面的**总通量**。由散度定理，球面总通量等于球体 $B_r(x)$ 内部的总散度：
+$$\underbrace{|\partial B_r|\,U_r}_{\text{球面 }\partial B_r\text{ 总通量}} = \int_{\partial B_r(x)} \nabla u\cdot\nu\,dS = \underbrace{\int_{B_r(x)} \Delta u\,dy}_{\text{球体 }B_r\text{ 内部总散度}}.$$
 
-两边除以 $r^{d-1}$ 展开，即得 $U_{tt} - U_{rr} - \frac{d-1}{r}U_r = 0$；初值条件由定义直接成立。$\square$
+由此立刻读出两条结论：
+1. 因 $\frac{|B_r|}{|\partial B_r|} = \frac{r}{d}$，上式即 $U_r(t, r) = \frac{r}{d}\cdot\frac{1}{|B_r(x)|}\int_{B_r(x)} \Delta u\,dy$，由 $u \in C^2$ 得 $\lim_{r\to 0^+} U_r(t, r) = 0$；
+2. 将上式两边关于半径 $r$ 求导——右端套用球积分对半径求导（前置工具 2）并代入波动方程 $\Delta u = u_{tt}$：
+   $$\frac{d}{dr}\bigl(|\partial B_r|\,U_r\bigr) = \int_{\partial B_r(x)} \Delta u\,dS = \int_{\partial B_r(x)} u_{tt}\,dS = |\partial B_r|\,U_{tt}.$$
+   左边按乘积法则展开并除以 $|\partial B_r|$（注意 $|\partial B_r| = d\alpha_d r^{d-1}$，其相对增长率恰为 $\frac{(|\partial B_r|)'}{|\partial B_r|} = \frac{d - 1}{r}$），立得
+   $$U_{rr} + \frac{d - 1}{r}U_r = U_{tt}.$$
 
-*(注：若直接展开 $U_{rr}$，可得 $U_{rr} = \frac{1}{|\partial B_r|}\int_{\partial B_r}\Delta u\,dS + (\frac{1}{d} - 1)\frac{1}{|B_r|}\int_{B_r}\Delta u\,dy$，据此亦可读出 $\lim_{r\to 0^+} U_{rr} = \frac{1}{d}\Delta u(t, x)$。)*
+初值条件由定义直接成立。$\square$
+
+*(几何与对称性注记：1. 方程中的系数 $\frac{d-1}{r}$ 正是 $d$ 维球面积 $|\partial B_r| \propto r^{d-1}$ 的相对增长率 $\frac{d}{dr}\ln|\partial B_r|$。2. 更本质地，若固定 $x$ 并视 $v(t, z) := U(x; t, |z|)$ 为 $\mathbb{R}^d$ 上的径向函数，则对任意正交变换 $O \in O(d)$，由 $\Box$ 的旋转不变性，$u(t, x + Oz)$ 仍是波动方程的解；将它在正交群 $O(d)$ 上作旋转平均即得径向解 $v(t, z) = U(x; t, |z|)$，代入径向拉普拉斯公式 $\Delta v = U_{rr} + \frac{d-1}{r}U_r$ 立刻就是欧拉–泊松–达布方程！上面的通量证明则避开了 $O(d)$ 上的测度平均，只用散度定理一步给出严格初等证明。3. 顺带若将上式展开为 $U_{rr} = \frac{1}{|\partial B_r|}\int_{\partial B_r}\Delta u\,dS + (\frac{1}{d} - 1)\frac{1}{|B_r|}\int_{B_r}\Delta u\,dy$，还可读出 $\lim_{r\to 0^+} U_{rr} = \frac{1}{d}\Delta u(t, x)$。)*
 
 ## 2. 三维解：基尔霍夫公式（$d = 3$）
 
-当 $d = 3$ 时，欧拉–泊松–达布方程中的系数恰好是 $\frac{d-1}{r} = \frac{2}{r}$，而 $(rU)_{rr} = rU_{rr} + 2U_r = r(U_{rr} + \frac{2}{r}U_r)$！因此只需作加权变换
+尝试用幂次加权 $\widetilde{U} = r^\alpha U$ 消去欧拉–泊松–达布方程中的一阶项 $\frac{d-1}{r}U_r$：直接求导有 $(r^\alpha U)_{rr} = r^\alpha\bigl(U_{rr} + \frac{2\alpha}{r}U_r + \frac{\alpha(\alpha-1)}{r^2}U\bigr)$。要消去 $U_r$ 项且不产生多余的 $\frac{U}{r^2}$ 项，恰需 $2\alpha = d - 1$ 且 $\alpha(\alpha - 1) = 0$——除 $d = 1$（$\alpha = 0$）外，只有**三维 $d = 3$（$\alpha = 1$）**恰好办到！因此令
 $$\widetilde{U}(t, r) := r U(x; t, r), \qquad \widetilde{G}(r) := r G(x; r), \qquad \widetilde{H}(r) := r H(x; r),$$
 方程立刻变成**半直线 $r > 0$ 上带零 Dirichlet 边界的一维波动方程**：
 $$\begin{cases}
@@ -166,13 +173,11 @@ $$\begin{cases}
 \widetilde{U}(0, r) = \widetilde{G}(r),\quad \widetilde{U}_t(0, r) = \widetilde{H}(r), & r > 0, \\
 \widetilde{U}(t, 0) = 0, & t > 0.
 \end{cases}$$
-注意由引理 5.2 中的 $\lim_{r\to 0^+} G'(r) = 0$，恰有 $\widetilde{G}(0) = \widetilde{H}(0) = 0$ 且 $\widetilde{G}''(0) = 2G'(0) = 0$，刚好满足半直线 $C^2$ 奇延拓的相容条件。套用 §5.1 的半直线奇反射公式，当 $0 < r < t$ 时有
+注意由引理 5.2 的 $\lim_{r\to 0^+} U_r(t, r) = 0$，恰有 $\widetilde{U}(t, 0) = 0$ 且 $\widetilde{U}_{rr}(t, 0) = 2 U_r(t, 0) = 0$，故 $\widetilde{U} \in C^2(\overline{\mathbb{R}_+}\times[0, \infty))$ 直接适用 §5.1 的半直线奇反射公式。固定 $t > 0$，因最终要令 $r \to 0^+$，取 $0 < r < t$ 的分支得
 $$\widetilde{U}(t, r) = \frac{1}{2}\bigl[\widetilde{G}(t + r) - \widetilde{G}(t - r)\bigr] + \frac{1}{2}\int_{t-r}^{t+r} \widetilde{H}(s)\,ds.$$
 令 $r \to 0^+$ 还原 $u(t, x) = \lim_{r\to 0^+} U(x; t, r) = \lim_{r\to 0^+}\frac{\widetilde{U}(t, r)}{r}$，右端恰好是导数定义与积分中值极限：
-$$u(t, x) = \widetilde{G}'(t) + \widetilde{H}(t) = \frac{\partial}{\partial t}\left(\frac{t}{|\partial B_t(x)|}\int_{\partial B_t(x)} g(y)\,dS(y)\right) + \frac{t}{|\partial B_t(x)|}\int_{\partial B_t(x)} h(y)\,dS(y).$$
-为展开第一项对 $t$ 的导数，先把球面平均拉回单位球面 $\frac{1}{|\partial B_1|}\int_{\partial B_1} g(x + t\omega)\,dS(\omega)$ 再求导并换回 $\partial B_t(x)$（其中 $\omega = \frac{y - x}{t}$）：
-$$\frac{\partial}{\partial t}\left(\frac{1}{|\partial B_t(x)|}\int_{\partial B_t(x)} g(y)\,dS(y)\right) = \frac{1}{|\partial B_1|}\int_{\partial B_1} \nabla g(x + t\omega)\cdot\omega\,dS(\omega) = \frac{1}{|\partial B_t(x)|}\int_{\partial B_t(x)} \nabla g(y)\cdot\frac{y - x}{t}\,dS(y).$$
-用乘积法则代入 $\widetilde{G}'(t) = G(x; t) + t\partial_t G(x; t)$，即得三维波动方程的**基尔霍夫公式（Kirchhoff's formula）**：
+$$u(t, x) = \widetilde{G}'(t) + \widetilde{H}(t) = G(x; t) + t G_r(x; t) + t H(x; t).$$
+由引理 5.2 开头已算出的球面平均径向导数 $G_r(x; t) = \frac{1}{|\partial B_t(x)|}\int_{\partial B_t(x)} \nabla g(y)\cdot\frac{y - x}{t}\,dS(y)$，直接代入即得三维波动方程的**基尔霍夫公式（Kirchhoff's formula）**：
 $$u(t, x) = \frac{1}{|\partial B_t(x)|}\int_{\partial B_t(x)} \bigl[t h(y) + g(y) + \nabla g(y)\cdot(y - x)\bigr]\,dS(y) \qquad (x \in \mathbb{R}^3,\ t > 0).$$
 *(正则性注记：公式本身含有 $\nabla g$，为使 $u \in C^2(\mathbb{R}^3 \times [0, \infty))$，需假设 $g \in C^3(\mathbb{R}^3)$、$h \in C^2(\mathbb{R}^3)$；反之可验证在此条件下该公式确实给出唯一经典解。)*
 
@@ -182,18 +187,14 @@ $$u(t, x) = \frac{1}{|\partial B_t(x)|}\int_{\partial B_t(x)} \bigl[t h(y) + g(y
 
 具体地，对二维解 $u(t, x_1, x_2)$，定义三维函数
 $$\overline{u}(t, x_1, x_2, x_3) := u(t, x_1, x_2), \qquad \overline{g}(x_1, x_2, x_3) := g(x_1, x_2), \qquad \overline{h}(x_1, x_2, x_3) := h(x_1, x_2).$$
-因 $\partial_{x_3}^2\overline{u} = 0$，$\overline{u}$ 满足三维波动方程。记 $x = (x_1, x_2) \in \mathbb{R}^2$、$\overline{x} = (x_1, x_2, 0) \in \mathbb{R}^3$，以 $\overline{B}_t(\overline{x})$ 表示三维中以 $\overline{x}$ 为中心、半径为 $t$ 的球。套用三维基尔霍夫公式的求导前形式：
-$$u(t, x) = \overline{u}(t, \overline{x}) = \frac{\partial}{\partial t}\left(\frac{t}{4\pi t^2}\int_{\partial\overline{B}_t(\overline{x})} \overline{g}\,d\overline{S}\right) + \frac{t}{4\pi t^2}\int_{\partial\overline{B}_t(\overline{x})} \overline{h}\,d\overline{S}.$$
+因 $\partial_{x_3}^2\overline{u} = 0$，$\overline{u}$ 满足三维波动方程。记 $x = (x_1, x_2) \in \mathbb{R}^2$、$\overline{x} = (x_1, x_2, 0) \in \mathbb{R}^3$，以 $\overline{B}_t(\overline{x})$ 表示三维中以 $\overline{x}$ 为中心、半径为 $t$ 的球。直接套用刚求出的三维基尔霍夫公式，并注意 $\partial_{y_3}\overline{g} = 0$ 使得 $\nabla_{\overline{y}}\overline{g}(\overline{y})\cdot(\overline{y} - \overline{x}) = \nabla g(y)\cdot(y - x)$：
+$$u(t, x) = \overline{u}(t, \overline{x}) = \frac{1}{4\pi t^2}\int_{\partial\overline{B}_t(\overline{x})} \Bigl[t h(y) + g(y) + \nabla g(y)\cdot(y - x)\Bigr]\,d\overline{S}(\overline{y}).$$
 
-现在将球面 $\partial\overline{B}_t(\overline{x})$ 投影到平面圆盘 $B_t(x) \subset \mathbb{R}^2$ 上：球面由上下两个对称半球 $x_3 = \pm\gamma(y)$ 组成，其中 $\gamma(y) := \sqrt{t^2 - |y - x|^2}$。直接算出面积微元换算因子：
-$$\nabla\gamma(y) = -\frac{y - x}{\sqrt{t^2 - |y - x|^2}} \implies \sqrt{1 + |\nabla\gamma(y)|^2} = \frac{t}{\sqrt{t^2 - |y - x|^2}}.$$
-因 $\overline{g}$ 不依赖 $x_3$，上下两半球贡献相等（因子 $2$），且三维球面积 $|\partial\overline{B}_t| = 4\pi t^2$、二维圆盘面积 $|B_t| = \pi t^2$，故
-$$\frac{t}{4\pi t^2}\int_{\partial\overline{B}_t(\overline{x})} \overline{g}\,d\overline{S} = \frac{t}{4\pi t^2}\int_{B_t(x)} 2 g(y)\frac{t}{\sqrt{t^2 - |y - x|^2}}\,dy = \frac{1}{2\pi}\int_{B_t(x)} \frac{g(y)}{\sqrt{t^2 - |y - x|^2}}\,dy = \frac{t}{2\pi}\int_{B_1(0)} \frac{g(x + tz)}{\sqrt{1 - |z|^2}}\,dz.$$
-（被积函数 $(t^2 - |y - x|^2)^{-1/2}$ 在边界 $\partial B_t(x)$ 处发散，无法直接对变区域 $B_t(x)$ 求导，因此最后一步换元 $y = x + tz,\ dy = t^2 dz$ 拉回到固定单位圆盘 $B_1(0)$！）对其关于 $t$ 求导再换回 $y = x + tz$：
-$$\frac{\partial}{\partial t}\left(\frac{t}{2\pi}\int_{B_1(0)} \frac{g(x + tz)}{\sqrt{1 - |z|^2}}\,dz\right) = \frac{1}{2\pi}\int_{B_1(0)} \frac{g(x + tz) + t\nabla g(x + tz)\cdot z}{\sqrt{1 - |z|^2}}\,dz = \frac{1}{2\pi t}\int_{B_t(x)} \frac{g(y) + \nabla g(y)\cdot(y - x)}{\sqrt{t^2 - |y - x|^2}}\,dy.$$
-同理，含 $\overline{h}$ 的项为 $\frac{1}{2\pi}\int_{B_t(x)} \frac{h(y)}{\sqrt{t^2 - |y - x|^2}}\,dy$。利用 $|B_t(x)| = \pi t^2$ 合并写为圆盘平均，即得二维波动方程的**泊松公式（Poisson's formula）**：
+整个被积函数与 $y_3$ 无关！将球面 $\partial\overline{B}_t(\overline{x})$ 投影到平面圆盘 $B_t(x) \subset \mathbb{R}^2$ 上：球面由上下两个对称半球 $y_3 = \pm\gamma(y)$ 组成（$\gamma(y) := \sqrt{t^2 - |y - x|^2}$），上下两半球贡献相等（因子 $2$），而面积微元换算因子由球面单位法向量的竖直分量 $\cos\theta = \frac{\gamma(y)}{t}$ 立即给出（或直接算 $\sqrt{1 + |\nabla\gamma|^2}$）：
+$$\frac{d\overline{S}}{dy} = \frac{1}{\cos\theta} = \sqrt{1 + |\nabla\gamma(y)|^2} = \frac{t}{\sqrt{t^2 - |y - x|^2}}.$$
+直接代入并利用二维圆盘面积 $|B_t(x)| = \pi t^2$（$\frac{2t}{4\pi t^2} = \frac{t}{2|B_t(x)|}$），一步即得二维波动方程的**泊松公式（Poisson's formula）**：
 $$u(t, x) = \frac{1}{2|B_t(x)|}\int_{B_t(x)} \frac{t g(y) + t\nabla g(y)\cdot(y - x) + t^2 h(y)}{\sqrt{t^2 - |y - x|^2}}\,dy \qquad (x \in \mathbb{R}^2,\ t > 0)$$
-（同样要求 $g \in C^3(\mathbb{R}^2)$、$h \in C^2(\mathbb{R}^2)$ 以保证 $u \in C^2$）。
+（同样要求 $g \in C^3(\mathbb{R}^2)$、$h \in C^2(\mathbb{R}^2)$ 以保证 $u \in C^2$；由此也直接避免了先把奇异核拉回单位圆盘再求导的繁琐换元）。
 
 ## 4. 三维与二维的核心对比：强惠更斯原理（Huygens' Principle）
 
@@ -212,11 +213,15 @@ u(0, x) = 0,\quad u_t(0, x) = 0, & x \in \mathbb{R}^d
 \end{cases}$$
 （加上齐次初值问题的解即得一般非齐次问题的完整解）。
 
-**核心想法（为什么源项 $f$ 变成初速度 $v_t(s, x; s) = f(s, x)$？）**：把二阶方程改写为一阶时间演化方程组：
+**核心想法（一般 Duhamel 原理与为何源项 $f$ 变成初速度）**：把二阶方程改写为一阶线性演化方程组：
 $$\partial_t \begin{bmatrix} u \\ u_t \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ \Delta & 0 \end{bmatrix}\begin{bmatrix} u \\ u_t \end{bmatrix} + \begin{bmatrix} 0 \\ f \end{bmatrix}, \qquad \left.\begin{bmatrix} u \\ u_t \end{bmatrix}\right|_{t=0} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}.$$
-对照常微分方程常数变易法（一阶 Duhamel 原理）：在每个过去时刻 $s \in [0, t]$，外力项 $\begin{bmatrix}0\\ f(s,\cdot)\end{bmatrix}ds$ 作为瞬时初值输入系统——只给速度分量带来增量 $f(s,\cdot)\,ds$、不改变位移分量——随后按齐次波动方程从时刻 $s$ 自由演化到时刻 $t$，把所有 $s \in [0, t]$ 的贡献叠加即得解。
+回忆一般的 **Duhamel 原理（第 3 章定理 3.10）**：若线性算子 $\Phi(t)$ 给出齐次方程 $Y'(t) = A Y(t),\ Y(0) = Y_0$ 的解 $Y(t) = \Phi(t)Y_0$（即 $\Phi(0) = I$ 且 $\Phi'(t) = A\Phi(t)$），则非齐次方程 $Y'(t) = A Y(t) + F(t)$ 的解为
+$$Y(t) = \Phi(t)Y_0 + \int_0^t \Phi(t - s)F(s)\,ds$$
+（由 Leibniz 含参积分求导法则一步验证：$Y'(t) = A\Phi(t)Y_0 + \Phi(0)F(t) + \int_0^t A\Phi(t - s)F(s)\,ds = A Y(t) + F(t)$）。
 
-**定理 5.3（Duhamel 原理）**：对每个参数 $s \ge 0$，设 $v(t, x; s)$ 是从时刻 $s$ 出发的齐次波动方程解：
+在这里，$F(s) = \begin{bmatrix}0\\ f(s,\cdot)\end{bmatrix}$ 只在第二分量非零，因此在每个时刻 $s \in [0, t]$，外力只在速度分量产生瞬时增量 $f(s,\cdot)\,ds$、不改变位移分量；随后的齐次演化 $\Phi(t - s)F(s)$ 正是从时刻 $s$ 出发、初值为 $(0, f(s,\cdot))$ 的齐次波动方程解，把 $s \in [0, t]$ 的贡献积分叠加即得解。
+
+**定理 5.3（波动方程的 Duhamel 原理）**：对每个参数 $s \ge 0$，设 $v(t, x; s)$ 是从时刻 $s$ 出发的齐次波动方程解：
 $$\begin{cases}
 v_{tt}(t, x; s) - \Delta v(t, x; s) = 0, & t > s,\ x \in \mathbb{R}^d, \\
 v(s, x; s) = 0,\quad v_t(s, x; s) = f(s, x), & x \in \mathbb{R}^d.
@@ -225,12 +230,9 @@ v(s, x; s) = 0,\quad v_t(s, x; s) = f(s, x), & x \in \mathbb{R}^d.
 $$u(t, x) := \int_0^t v(t, x; s)\,ds$$
 属于 $C^2(\mathbb{R}^d \times [0, \infty))$，且满足上述零初值非齐次波动方程。
 
-**证明**：连续两次套用 Leibniz 含参积分求导法则（前置工具 3），依次代入 $v(t, x; t) = 0$ 与 $v_t(t, x; t) = f(t, x)$：
-$$\begin{aligned}
-\partial_t u(t, x) &= \underbrace{v(t, x; t)}_{= 0} + \int_0^t \partial_t v(t, x; s)\,ds = \int_0^t \partial_t v(t, x; s)\,ds, \\
-\partial_{tt} u(t, x) &= \underbrace{\partial_t v(t, x; t)}_{= f(t, x)} + \int_0^t \partial_{tt} v(t, x; s)\,ds = f(t, x) + \int_0^t \Delta v(t, x; s)\,ds = f(t, x) + \Delta u(t, x).
-\end{aligned}$$
-初值 $u(0, x) = 0$ 与 $u_t(0, x) = 0$ 由积分上下限重合立得。$\square$
+**证明**：由定义有 $\Phi(t - s)F(s) = \begin{pmatrix} v(t, \cdot; s) \\ v_t(t, \cdot; s) \end{pmatrix}$。直接套用一般 Duhamel 原理得
+$$\begin{pmatrix} u(t, x) \\ u_t(t, x) \end{pmatrix} = \int_0^t \Phi(t - s)F(s)\,ds = \int_0^t \begin{pmatrix} v(t, x; s) \\ v_t(t, x; s) \end{pmatrix} ds,$$
+取第一分量即证。$\square$
 
 ### 两个显式例子
 
@@ -277,7 +279,7 @@ $$e'(t) = \int_\Omega (v_{tt}v_t + \nabla v\cdot\nabla v_t)\,dx = \int_\Omega v_
 $$C := \{(t, x) : 0 \le t \le t_0,\ |x - x_0| \le t_0 - t\}.$$
 思路是把能量积分限制在波锥于时刻 $t$ 的水平截面球 $B_{t_0-t}(x_0)$ 上，定义**局部能量**：
 $$e(t) := \frac{1}{2}\int_{B_{t_0-t}(x_0)} \bigl(|u_t(t, x)|^2 + |\nabla u(t, x)|^2\bigr)\,dx \qquad (0 \le t < t_0).$$
-当 $t$ 增大时，球半径 $R(t) = t_0 - t$ 以速度 $1$ 收缩，导致积分多出一个负的边界收缩项；它恰好能够完全吸收分部积分产生的边界通量项！
+当 $t$ 增大时，球半径 $R(t) = t_0 - t$ 以波速 $1$ 向内收缩，积分求导多出一个负的边界收缩项 $-\frac{1}{2}\int_{\partial B_{t_0-t}}(|u_t|^2 + |\nabla u|^2)\,dS$；而分部积分产生的边界项 $\int_{\partial B_{t_0-t}}\frac{\partial u}{\partial\nu}u_t\,dS$ 代表外界通过球面输入的能量通量，其绝对值处处不超过局部能量密度 $\frac{1}{2}(|u_t|^2 + |\nabla u|^2)$——因此外界输入的能量通量永远抵不过边界以速度 $1$ 收缩带走的能量，保证局部能量只减不增。
 
 **命题 5.5（依赖域 / 有限传播速度）**：设 $u \in C^2(\mathbb{R}^d \times [0, \infty))$ 满足 $\Box u = 0$，且在初始底球 $\{t = 0\}\times B_{t_0}(x_0)$ 上 $u = u_t = 0$。则 $u \equiv 0$ 于向后波锥 $C$。
 
@@ -327,7 +329,7 @@ $$T_n(t) = \phi_n\cos(nt) + \frac{\psi_n}{n}\sin(nt), \qquad u(t, x) = \sum_{n=1
 **与达朗贝尔反射公式的等价性**：另一方面，为同时满足 $x = 0$ 与 $x = \pi$ 两端的零边值，先将 $\phi, \psi$ 奇延拓到 $(-\pi, \pi)$，再作 $2\pi$-周期延拓到全直线 $\mathbb{R}$，记为 $\Phi, \Psi$（易见 $\Phi(\pi + y) = \Phi(y - \pi) = -\Phi(\pi - y)$，故 $\Phi, \Psi$ 关于 $0$ 与 $\pi$ 均呈奇对称，从而由达朗贝尔公式给出的解自动满足 $u(t, 0) = u(t, \pi) = 0$；且它们的傅里叶级数恰好就是 $\Phi(x) = \sum_{n=1}^\infty \phi_n\sin(nx)$ 与 $\Psi(x) = \sum_{n=1}^\infty \psi_n\sin(nx)$）。由达朗贝尔公式（定理 5.1），解也可写为
 $$u(t, x) = \frac{1}{2}\bigl[\Phi(x + t) + \Phi(x - t)\bigr] + \frac{1}{2}\int_{x-t}^{x+t} \Psi(y)\,dy.$$
 两套表示如何逐项对接？只需两条初等积化和差恒等式（修正原讲义遗漏的 $\frac{1}{2}$ 与符号错误）：
-- 对 $\phi$ 项，由 $\cos(nt)\sin(nx) = \frac{1}{2}\bigl[\sin(n(x + t)) + \sin(n(x - t))\bigr]$，逐项求和立得
+- 对 $\phi$ 项，每个驻波 $\cos(nt)\sin(nx)$ 按积化和差拆成一对等幅反向行波 $\frac{1}{2}\bigl[\sin(n(x + t)) + \sin(n(x - t))\bigr]$，逐项求和立得
   $$\sum_{n=1}^\infty \phi_n\cos(nt)\sin(nx) = \frac{1}{2}\sum_{n=1}^\infty \phi_n\bigl[\sin(n(x + t)) + \sin(n(x - t))\bigr] = \frac{1}{2}\bigl[\Phi(x + t) + \Phi(x - t)\bigr];$$
 - 对 $\psi$ 项，由 $\frac{1}{n}\sin(nt)\sin(nx) = \frac{1}{2n}\bigl[\cos(n(x - t)) - \cos(n(x + t))\bigr] = \frac{1}{2}\int_{x-t}^{x+t}\sin(ny)\,dy$，逐项求和立得
   $$\sum_{n=1}^\infty \frac{\psi_n}{n}\sin(nt)\sin(nx) = \frac{1}{2}\int_{x-t}^{x+t} \left(\sum_{n=1}^\infty \psi_n\sin(ny)\right)dy = \frac{1}{2}\int_{x-t}^{x+t} \Psi(y)\,dy.$$
@@ -342,7 +344,7 @@ u(t, 0) = u(t, \pi) = 0,\quad u(0, x) = u_t(0, x) = 0.
 \end{cases}$$
 把 $A(x) = \sum_{n=1}^\infty A_n\sin(nx)$ 展开，第 $n$ 个模态 $T_n(t)$ 满足受迫简谐振动方程
 $$T_n''(t) + n^2 T_n(t) = A_n\sin(\omega t), \qquad T_n(0) = T_n'(0) = 0.$$
-由一维 ODE 的 Duhamel 原理（对应齐次初速度解为 $\frac{1}{n}\sin(n(t - s))$；修正原讲义遗漏的 $\frac{1}{n}$ 因子），并用积化和差 $\sin(\omega s)\sin(n(t - s)) = \frac{1}{2}\bigl[\cos((n + \omega)s - nt) - \cos((n - \omega)s - nt)\bigr]$ 直接积分：
+由波动方程的 Duhamel 原理（定理 5.3，此处将 $\Delta$ 换为 $-n^2$，从时刻 $s$ 出发的齐次初速度解为 $v(t; s) = \frac{A_n}{n}\sin(\omega s)\sin(n(t - s))$；修正原讲义遗漏的 $\frac{1}{n}$ 因子），并用积化和差 $\sin(\omega s)\sin(n(t - s)) = \frac{1}{2}\bigl[\cos((n + \omega)s - nt) - \cos((n - \omega)s - nt)\bigr]$ 直接积分：
 $$\begin{aligned}
 T_n(t) &= \frac{A_n}{n}\int_0^t \sin(\omega s)\sin\bigl(n(t - s)\bigr)\,ds \\
 &= \frac{A_n}{2n}\int_0^t \Bigl[\cos\bigl((n + \omega)s - nt\bigr) - \cos\bigl((n - \omega)s - nt\bigr)\Bigr]\,ds \\
@@ -352,9 +354,9 @@ T_n(t) &= \frac{A_n}{n}\int_0^t \sin(\omega s)\sin\bigl(n(t - s)\bigr)\,ds \\
 \end{cases}
 \end{aligned}$$
 
-两类情形形成鲜明对比：
-- 当外力频率 $\omega$ 避开全部固有频率 $\{1, 2, 3, \dots\}$ 时，每个模态 $T_n(t)$ 均保持一致有界；
-- 当外力频率恰好等于某个固有频率 $\omega = n \in \mathbb{Z}_+$（且 $A_n \ne 0$）时，解中出现随时间线性增长的长期项 $-\frac{A_n}{2n}t\cos(nt)$，振幅在 $t \to \infty$ 时趋于无穷——这就是**共振（resonance）**。
+两类情形的差异从上面的积分一眼可见：
+- 当外力频率 $\omega$ 避开全部固有频率 $\{1, 2, 3, \dots\}$ 时，被积函数两项均关于 $s$ 振荡抵消，故每个模态 $T_n(t)$ 均保持一致有界；
+- 当外力频率恰好等于某个固有频率 $\omega = n \in \mathbb{Z}_+$（且 $A_n \ne 0$）时，被积函数第二项 $\cos((n - \omega)s - nt)$ 退化为与 $s$ 无关的常数 $\cos(nt)$，在 $[0, t]$ 上积分直接长出随时间线性增长的长期项 $-\frac{A_n}{2n}t\cos(nt)$，振幅在 $t \to \infty$ 时趋于无穷——这就是**共振（resonance）**。
 
 **推论（波动方程没有最大值原理）**：一方面，上述共振例子表明，哪怕初始数据与边界数据恒为零、外力 $f$ 处处有界，解依然可以随时间无界增长；另一方面，即便对**齐次波动方程** $\Box u = 0$，最大值原理也同样不成立（例如全直线上一维齐次解取 $g \equiv 0,\ h \equiv 1$，则 $u(t, x) = t$ 无界增长，解的极值不受初边值最大模控制）。这正是 §5.4 必须用 $L^2$ 能量范数而非 $L^\infty$ 极值原理来建立波动方程唯一性与稳定性的根本原因。
 
