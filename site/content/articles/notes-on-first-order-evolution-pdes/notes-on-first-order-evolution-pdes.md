@@ -60,8 +60,11 @@ $H_0^1(\Omega)$ 上的 Poincaré 不等式 $\|u\|_{L^2}^2 \le K\|\nabla u\|_{L^2
 # 6.1 方程设置与一致椭圆性
 
 设 $\Omega \subset \mathbb{R}^d$ 是有界开集，$T > 0$，记 $\Omega_T := (0, T]\times\Omega$。考虑散度形式的二阶空间算子
-$$Lu := -\sum_{i, j=1}^d \bigl(a_{ij}(t, x) u_{x_i}\bigr)_{x_j} + \sum_{i=1}^d b_i(t, x) u_{x_i} + c(t, x) u,$$
-其中对称性 $a_{ij} = a_{ji}$ 始终成立（修正原讲义零阶项遗漏因子 $u$ 的笔误）。当 $a_{ij} = \delta_{ij}$、$b_i = c = 0$ 时，$Lu = -\Delta u$，方程 $u_t + Lu = f$ 即退化为热方程。
+$$Lu := -\operatorname{div}\bigl(A(t, x)\nabla u\bigr) + b(t, x)\cdot\nabla u + c(t, x) u = -\sum_{i, j=1}^d \bigl(a_{ij}(t, x) u_{x_i}\bigr)_{x_j} + \sum_{i=1}^d b_i(t, x) u_{x_i} + c(t, x) u,$$
+其中矩阵 $A(t, x) = (a_{ij}(t, x))$ 对称（$a_{ij} = a_{ji}$），向量 $b = (b_1, \dots, b_d)$（修正原讲义零阶项遗漏因子 $u$ 的笔误）。三个最常用的具体特例：
+- **标准热方程**：$A = I,\ b = 0,\ c = 0$，即 $Lu = -\Delta u$；
+- **一维变系数热方程**：$d = 1,\ A = a(x),\ b = c = 0$，即 $Lu = -\partial_x(a(x)\partial_x u)$（见 §6.3 配套习题 1）；
+- **一般情形**：在扩散主部 $-\operatorname{div}(A\nabla u)$ 之上附加低阶一阶项 $b\cdot\nabla u$ 与零阶项 $cu$。
 
 **定义 6.1（一致椭圆性）**：若存在常数 $\theta > 0$，使得对称矩阵 $A(t, x) = (a_{ij}(t, x))$ 在所有 $(t, x) \in \Omega_T$ 处的最小特征值均 $\ge \theta$，即
 $$\sum_{i, j=1}^d a_{ij}(t, x)\xi_i\xi_j \ge \theta|\xi|^2, \qquad \forall (t, x) \in \Omega_T,\quad \forall \xi \in \mathbb{R}^d,$$
@@ -80,20 +83,32 @@ $$\|h\|_{H_0^1(\Omega)} := \|h\|_{H^1(\Omega)} = \left(\int_\Omega \bigl(|h(x)|^
 
 # 6.2 弱解的定义与 $H_0^1 \subset L^2 \subset H^{-1}$ 框架
 
-## 1. 为什么要做分部积分，以及双线性型 $B[u, v; t]$ 从何而来？
+## 1. 为什么要做分部积分，以及双线性型 $B[u, v; t]$ 到底是什么？
 
 定义截面记号 $[\overline{u}(t)](x) := u(t, x)$ 与 $[\overline{f}(t)](x) := f(t, x)$。由 Fubini 定理，
 $$f \in L^2(\Omega_T) \Longleftrightarrow \int_0^T \|\overline{f}(t)\|_{L^2(\Omega)}^2\,dt < \infty \Longleftrightarrow \overline{f} \in L^2(0, T; L^2(\Omega)).$$
 
-在基本假设下，系数 $a_{ij}$ 只是 $L^\infty$ 函数（未必可微），而且我们不希望预先要求解 $u$ 具有二阶空间导数。为降低对 $u$ 与 $a_{ij}$ 的正则性要求，先暂设 $u$ 光滑，任取测试函数 $v \in H_0^1(\Omega)$（可先想成 $v \in C_c^\infty(\Omega)$），将方程 $u_t + Lu = f$ 两边乘以 $v(x)$ 并在 $\Omega$ 上积分：
-$$\int_\Omega u_t v\,dx - \int_\Omega \sum_{i, j=1}^d \bigl(a_{ij}(t, x) u_{x_i}\bigr)_{x_j} v\,dx + \int_\Omega \left(\sum_{i=1}^d b_i(t, x) u_{x_i} v + c(t, x) u v\right)dx = \int_\Omega f v\,dx.$$
-对中间的二阶散度项套用分部积分（散度定理）：把外层偏导 $\partial_{x_j}$ 转移到测试函数 $v$ 上会产生一个负号，与前面的负号抵消成正号，而边界积分 $\int_{\partial\Omega} \sum_{i, j} a_{ij}u_{x_i}v\,\nu_j\,dS$ 因 $v|_{\partial\Omega} = 0$ 彻底消失：
-$$-\int_\Omega \sum_{i, j=1}^d \bigl(a_{ij}(t, x) u_{x_i}\bigr)_{x_j} v\,dx = +\int_\Omega \sum_{i, j=1}^d a_{ij}(t, x) u_{x_i} v_{x_j}\,dx.$$
+在基本假设下，系数 $a_{ij}$ 只是 $L^\infty$ 函数（未必可微），而且我们不希望预先要求解 $u$ 具有二阶空间导数。把方程 $u_t + Lu = f$ 乘以零边值测试函数 $v \in H_0^1(\Omega)$（可先想成 $v \in C_c^\infty(\Omega)$）并在 $\Omega$ 上积分，对二阶散度项分部积分一次（因 $v|_{\partial\Omega} = 0$ 边界项消失），就把一个导数从 $u$ 与 $a_{ij}$ 上搬到了 $v$ 上。先看两个最具体的原型，立刻明白 $B[u, v; t]$ 是什么：
 
-把来自 $\int_\Omega (Lu)v\,dx$ 的这三项打包记为依赖时间的**双线性型**（修正原讲义第一项误写 $u_{x_i}u_{x_j}$ 为 $u_{x_i}v_{x_j}$）：
-$$B[u, v; t] := \int_\Omega \left(\sum_{i, j=1}^d a_{ij}(t, x) u_{x_i} v_{x_j} + \sum_{i=1}^d b_i(t, x) u_{x_i} v + c(t, x) u v\right)dx.$$
-整个方程就改写成了**不再需要 $u$ 的二阶导数、也不再需要对 $a_{ij}$ 求导**的弱形式：
+- **标准热方程（$Lu = -\Delta u$）**：$\displaystyle\int_\Omega (Lu)v\,dx = \int_\Omega (-\Delta u)v\,dx = \int_\Omega \nabla u\cdot\nabla v\,dx$。取 $v = u$ 时就是梯度能量 $\|\nabla u\|_{L^2}^2$。
+- **一维变系数热方程（$Lu = -\partial_x(a(x)\partial_x u)$）**：$\displaystyle\int_0^1 (Lu)v\,dx = \int_0^1 a(x) u_x v_x\,dx$。取 $v = u$ 时就是加权梯度能量 $\int_0^1 a(x)|u_x|^2\,dx \ge \theta\|u_x\|_{L^2}^2$。
+
+对一般的散度型椭圆算子 $Lu = -\operatorname{div}(A\nabla u) + b\cdot\nabla u + cu$，完全相同的分部积分给出
+$$-\int_\Omega \operatorname{div}(A\nabla u)\,v\,dx = +\int_\Omega (A\nabla u)\cdot\nabla v\,dx.$$
+把 $\int_\Omega (Lu)v\,dx$ 分部积分一次后的整体结果打包记作依赖时间的**双线性型**（修正原讲义第一项误写 $u_{x_i}u_{x_j}$ 为 $u_{x_i}v_{x_j}$）：
+$$\begin{aligned}
+B[u, v; t]
+&:= \int_\Omega \Bigl(\underbrace{(A\nabla u)\cdot\nabla v}_{\text{加权梯度内积（扩散主部）}} + \underbrace{(b\cdot\nabla u)\,v + c\,u v}_{\text{低阶扰动项}}\Bigr)\,dx \\
+&= \int_\Omega \left(\sum_{i, j=1}^d a_{ij}(t, x) u_{x_i} v_{x_j} + \sum_{i=1}^d b_i(t, x) u_{x_i} v + c(t, x) u v\right)dx.
+\end{aligned}$$
+
+**怎样在思考时抓住 $B[u, v; t]$（不必每次硬代完整求和式）**：
+1. **结构含义**：$B[u, v; t]$ 就是**把 $\int_\Omega (Lu)v\,dx$ 分部积分一次后的表达式**；它本质上是**带对称正定权矩阵 $A$ 的梯度内积 $\int_\Omega (A\nabla u)\cdot\nabla v\,dx$（热方程下就是 $\int_\Omega \nabla u\cdot\nabla v\,dx$），再叠加上两个低阶项**；
+2. **对角能量 $B[u, u; t]$**：当测试函数取 $v = u$ 时，$B[u, u; t]$ 就是算子 $L$ 的**能量二次型**——主部 $\int_\Omega (A\nabla u)\cdot\nabla u\,dx \ge \theta\|\nabla u\|_{L^2}^2$ 是正定的扩散耗散，低阶项最多带来可控的扰动（这正是下节引理 6.3 的全部内容）。
+
+由此，整个方程就改写成了**既不需要 $u$ 二阶可微、也不需要对 $a_{ij}$ 求导**的弱形式：
 $$(\overline{u}'(t), v)_{L^2} + B[\overline{u}(t), v; t] = (\overline{f}(t), v)_{L^2} \qquad (\forall v \in H_0^1(\Omega)).$$
+（在标准热方程下，这行式子就是 $\int_\Omega u_t v\,dx + \int_\Omega \nabla u\cdot\nabla v\,dx = \int_\Omega fv\,dx$。）
 
 ## 2. 为什么时间导数 $\overline{u}'(t)$ 落在对偶空间 $H^{-1}(\Omega)$ 中？
 
@@ -113,7 +128,7 @@ $$\|\varphi\|_{H^{-1}(\Omega)} := \sup\bigl\{|\langle \varphi, v\rangle| : v \in
 
 **具体例子（直观认识 $H^{-1}(\Omega)$）**：
 - 任取 $w \in H_0^1(\Omega)$，它的“弱拉普拉斯” $-\Delta w$ 一般不是 $L^2$ 函数，却通过分部积分定义了一个货真价实的 $H^{-1}(\Omega)$ 元素：$v \mapsto \int_\Omega \nabla w\cdot\nabla v\,dx$（因为 $|\int_\Omega \nabla w\cdot\nabla v\,dx| \le \|\nabla w\|_{L^2}\|\nabla v\|_{L^2} \le \|w\|_{H_0^1}\|v\|_{H_0^1}$）。抛物方程中的 $L\overline{u}(t)$ 正是把 $v$ 映到 $B[\overline{u}(t), v; t]$ 的 $H^{-1}(\Omega)$ 元素，因此 $\overline{u}'(t) = \overline{f}(t) - L\overline{u}(t)$ 必然落在 $H^{-1}(\Omega)$ 中！
-- 另一个更具体的例子：在一维区间 $(a, b)$ 上，Dirac 分布 $\delta_{x_0}: v \mapsto v(x_0)$ 不是任何 $L^2$ 函数，但对 $v \in H_0^1(a, b)$ 有 $|v(x_0)| = |\int_a^{x_0} v'(x)\,dx| \le \sqrt{b-a}\,\|v\|_{H_0^1}$，故 $\delta_{x_0} \in H^{-1}(a, b)$。
+- 另一个更具体的例子：在一维区间 $(a, b)$ 上，Dirac 分布 $\delta_{x_0}: v \mapsto v(x_0)$ 不是任何 $L^2$ 函数，但对 $v \in H_0^1(a, b)$ 有 $|v(x_0)| = |\int_a^{x_0} v'(x)\,dx| \le \sqrt{b-a}\,\|v\|_{H_0^1}$，故 $\delta_{x_0} \in H^{-1}(a, b)$；同样地，任何散度型源项 $\partial_x G$（$G \in L^2(0, 1)$）未必是 $L^2$ 函数，却通过分部积分 $\langle \partial_x G, v\rangle = -\int_0^1 G v_x\,dx$ 定义了一个 $H^{-1}(0, 1)$ 泛函（满足 $|\langle \partial_x G, v\rangle| \le \|G\|_{L^2}\|v\|_{H_0^1}$），这正是 §6.3 配套习题 1 中误差方程右端的真实身份。
 
 **如何把普通函数 $L^2(\Omega)$ 放进 $H^{-1}(\Omega)$（嵌入链 $H_0^1 \subset L^2 \subset H^{-1}$）**：
 每个普通函数 $w \in L^2(\Omega)$ 都通过 $L^2$ 积分自然定义了一个 $H^{-1}(\Omega)$ 中的泛函 $\varphi_w$：
@@ -135,72 +150,152 @@ $$\int_0^T \phi'(t)\,(\overline{u}(t), v)_{L^2}\,dt = -\int_0^T \phi(t)\,\langle
 
 ## 4. 为什么初值条件 $\overline{u}(0) = g$ 有意义？
 
-一个仅属于 $L^2(0, T; H_0^1(\Omega))$ 的函数只在几乎处处的时刻 $t$ 有定义，单点 $t = 0$ 是零测集，怎么能谈 $\overline{u}(0) = g$？下面的核心引理同时解决了两件大事：**证明 $\overline{u}$ 自动是时间连续的 $L^2$ 曲线**（从而 $\overline{u}(0)$ 有精确定义），并给出弱解能量求导法则 $\frac{d}{dt}\|\overline{u}(t)\|_{L^2}^2 = 2\langle \overline{u}'(t), \overline{u}(t)\rangle$。
+一个仅属于 $L^2(0, T; H_0^1(\Omega))$ 的函数只在几乎处处的时刻 $t$ 有定义，单点 $t = 0$ 是零测集，怎么能谈 $\overline{u}(0) = g$？
+
+**核心直觉**：对光滑函数，能量变化率公式是 $\frac{d}{dt}\|\overline{u}(t)\|_{L^2}^2 = 2\langle \overline{u}'(t), \overline{u}(t)\rangle$。注意到右端配对恰好**一个吃 $H^{-1}$、一个吃 $H_0^1$**——因此虽然 $\overline{u}$ 与 $\overline{u}'$ 住在两个不对称的空间 $L^2(0, T; H_0^1)$ 与 $L^2(0, T; H^{-1})$ 中，它们配对积分后正好能控住 $\|\overline{u}(t)\|_{L^2}^2$ 的全变差！把 $\overline{u}$ 做时间磨光光滑化、套用这条公式并证明磨光列一致 Cauchy，就一举同时得到：$\overline{u}$ 自动是时间连续的 $L^2$ 曲线（使 $\overline{u}(0)$ 有精确意义），且能量求导公式对弱解依然严格成立。
 
 **引理 6.1（时间连续性与 $L^2$ 能量求导公式；对应 Evans §5.9.2 定理 3）**：设 $\overline{u} \in L^2(0, T; H_0^1(\Omega))$ 且 $\overline{u}' \in L^2(0, T; H^{-1}(\Omega))$。则：
 1. 在修改 $[0, T]$ 上一个零测集后，有 $\overline{u} \in C([0, T]; L^2(\Omega))$；
-2. 映射 $t \mapsto \|\overline{u}(t)\|_{L^2}^2$ 绝对连续，且对几乎处处的 $t \in [0, T]$ 有 $\dfrac{d}{dt}\|\overline{u}(t)\|_{L^2}^2 = 2\langle\overline{u}'(t), \overline{u}(t)\rangle$（即对一切 $s, t \in [0, T]$ 满足微积分基本定理 $\|\overline{u}(t)\|_{L^2}^2 - \|\overline{u}(s)\|_{L^2}^2 = 2\int_s^t \langle\overline{u}'(\tau), \overline{u}(\tau)\rangle\,d\tau$）；
+2. 映射 $t \mapsto \|\overline{u}(t)\|_{L^2}^2$ 绝对连续，且对几乎处处的 $t \in [0, T]$ 有 $\dfrac{d}{dt}\|\overline{u}(t)\|_{L^2}^2 = 2\langle\overline{u}'(t), \overline{u}(t)\rangle$（即对一切 $s, t \in [0, T]$ 有 $\|\overline{u}(t)\|_{L^2}^2 - \|\overline{u}(s)\|_{L^2}^2 = 2\int_s^t \langle\overline{u}'(\tau), \overline{u}(\tau)\rangle\,d\tau$）；
 3. 存在仅依赖 $T$ 的常数 $C = C(T)$，使得
    $$\max_{0\le t\le T}\|\overline{u}(t)\|_{L^2(\Omega)} \le C(T)\Bigl(\|\overline{u}\|_{L^2(0, T; H_0^1(\Omega))} + \|\overline{u}'\|_{L^2(0, T; H^{-1}(\Omega))}\Bigr).$$
 
-**证明**：核心想法是用关于时间 $t$ 的标准磨光核将 $\overline{u}$ 光滑化，在光滑函数上对 $\|\cdot\|_{L^2}^2$ 套普通微积分求导并积分，再证磨光列在 $C([0, T]; L^2(\Omega))$ 中一致 Cauchy。
+**证明**：分四小步完成。
 
-1. **偶反射延拓与时间磨光**：时间磨光 $(\eta_\varepsilon * \overline{u})(t) = \int_{-\varepsilon}^\varepsilon \eta_\varepsilon(\tau)\overline{u}(t - \tau)\,d\tau$ 在端点 $t = 0, T$ 附近会用到 $[0, T]$ 外的取值，因此先将 $\overline{u}$ 关于端点 $0, T$ 作偶反射延拓到 $(-T, 2T)$（偶反射在端点连续衔接不产生跳变，反射区间上的时间弱导数为 $-\overline{u}'(-t)$ 与 $-\overline{u}'(2T - t)$，仍属于 $L^2(-T, 2T; H^{-1}(\Omega))$），再取时间磨光 $\overline{u}_\varepsilon := \eta_\varepsilon * \overline{u} \in C^\infty([0, T]; H_0^1(\Omega))$。当 $\varepsilon \to 0^+$ 时，$\overline{u}_\varepsilon \to \overline{u}$ 于 $L^2(0, T; H_0^1(\Omega))$（并沿子列对几乎处处的 $t$ 在 $L^2(\Omega)$ 中收敛），且 $\overline{u}_\varepsilon' \to \overline{u}'$ 于 $L^2(0, T; H^{-1}(\Omega))$。
-2. **证明 $\{\overline{u}_\varepsilon\}$ 在 $C([0, T]; L^2(\Omega))$ 中一致 Cauchy**：对光滑曲线 $\overline{u}_\varepsilon, \overline{u}_\delta$，导数 $\overline{u}_\varepsilon' - \overline{u}_\delta'$ 落在 $H_0^1 \subset L^2$ 中，普通乘积求导与嵌入约定立得
-   $$\frac{d}{dt}\|\overline{u}_\varepsilon - \overline{u}_\delta\|_{L^2}^2 = 2(\overline{u}_\varepsilon' - \overline{u}_\delta', \overline{u}_\varepsilon - \overline{u}_\delta)_{L^2} = 2\langle\overline{u}_\varepsilon' - \overline{u}_\delta', \overline{u}_\varepsilon - \overline{u}_\delta\rangle.$$
-   固定一个使 $\overline{u}_\varepsilon(s) \to \overline{u}(s)$ 于 $L^2(\Omega)$ 的时刻 $s \in (0, T)$，从 $s$ 积到任意 $t \in [0, T]$，再套用对偶范数控制 $|\langle\varphi, v\rangle| \le \|\varphi\|_{H^{-1}}\|v\|_{H_0^1} \le \frac{1}{2}\|\varphi\|_{H^{-1}}^2 + \frac{1}{2}\|v\|_{H_0^1}^2$：
-   $$\|\overline{u}_\varepsilon(t) - \overline{u}_\delta(t)\|_{L^2}^2 \le \|\overline{u}_\varepsilon(s) - \overline{u}_\delta(s)\|_{L^2}^2 + \int_0^T\Bigl(\|\overline{u}_\varepsilon' - \overline{u}_\delta'\|_{H^{-1}}^2 + \|\overline{u}_\varepsilon - \overline{u}_\delta\|_{H_0^1}^2\Bigr)\,d\tau.$$
-   右端与 $t$ 无关，两边对 $t \in [0, T]$ 取最大值后随 $\varepsilon, \delta \to 0^+$ 趋于 $0$。因此 $\{\overline{u}_\varepsilon\}$ 是完备空间 $C([0, T]; L^2(\Omega))$ 中的 Cauchy 列，一致收敛到某个连续函数 $\widetilde{u} \in C([0, T]; L^2(\Omega))$；它与 $\overline{u}$ 几乎处处相等，这就证明了（1）。
-3. **过极限得能量求导公式与一致估计**：对单个光滑函数 $\overline{u}_\varepsilon$ 写
-   $$\|\overline{u}_\varepsilon(t)\|_{L^2}^2 = \|\overline{u}_\varepsilon(s)\|_{L^2}^2 + 2\int_s^t \langle\overline{u}_\varepsilon'(\tau), \overline{u}_\varepsilon(\tau)\rangle\,d\tau.$$
-   因 $\overline{u}_\varepsilon' \to \overline{u}'$ 于 $L^2(0, T; H^{-1})$ 且 $\overline{u}_\varepsilon \to \overline{u}$ 于 $L^2(0, T; H_0^1)$（均为按范数的强收敛，加减交叉项套 Cauchy–Schwarz 即可过极限），令 $\varepsilon \to 0^+$ 立得（2）。最后，由（2）与 Cauchy–Young 不等式，对一切 $s, t \in [0, T]$ 均有
-   $$\|\overline{u}(t)\|_{L^2}^2 \le \|\overline{u}(s)\|_{L^2}^2 + \int_0^T \|\overline{u}'(\tau)\|_{H^{-1}}^2\,d\tau + \int_0^T \|\overline{u}(\tau)\|_{H_0^1}^2\,d\tau.$$
-   两边关于 $s \in [0, T]$ 取平均（积分后除以 $T$）并利用 $\|\overline{u}(s)\|_{L^2} \le \|\overline{u}(s)\|_{H_0^1}$，立得
-   $$\|\overline{u}(t)\|_{L^2}^2 \le \left(1 + \frac{1}{T}\right)\|\overline{u}\|_{L^2(0, T; H_0^1)}^2 + \|\overline{u}'\|_{L^2(0, T; H^{-1})}^2,$$
-   对 $t \in [0, T]$ 取最大值再开方即证（3）（可取 $C(T) = \sqrt{1 + 1/T}$）。$\square$
+**第一步：偶反射延拓与时间磨光。** 时间磨光 $(\eta_\varepsilon * \overline{u})(t) = \int_{-\varepsilon}^\varepsilon \eta_\varepsilon(\tau)\overline{u}(t - \tau)\,d\tau$ 在端点 $0,T$ 附近会用到 $[0, T]$ 外的取值，因此先将 $\overline{u}$ 关于端点 $0,T$ 作偶反射延拓到 $(-T, 2T)$（偶反射在端点连续衔接不产生跳变，反射区间上的时间弱导数为 $-\overline{u}'(-t)$ 与 $-\overline{u}'(2T - t)$，仍属于 $L^2(-T, 2T; H^{-1})$），再取时间磨光 $\overline{u}_\varepsilon := \eta_\varepsilon * \overline{u} \in C^\infty([0, T]; H_0^1(\Omega))$。
+
+当 $\varepsilon \to 0^+$ 时，$\overline{u}_\varepsilon \to \overline{u}$ 于 $L^2(0, T; H_0^1(\Omega))$（并沿子列对几乎处处的 $t$ 在 $L^2(\Omega)$ 中收敛），且 $\overline{u}_\varepsilon' \to \overline{u}'$ 于 $L^2(0, T; H^{-1}(\Omega))$。
+
+**第二步：证 $\{\overline{u}_\varepsilon\}$ 在 $C([0, T]; L^2(\Omega))$ 中一致 Cauchy，得结论（1）。** 对光滑曲线 $\overline{u}_\varepsilon, \overline{u}_\delta$，导数 $\overline{u}_\varepsilon' - \overline{u}_\delta'$ 落在 $H_0^1 \subset L^2$ 中，由普通乘积求导与嵌入约定得
+$$\begin{aligned}
+\frac{d}{dt}\|\overline{u}_\varepsilon - \overline{u}_\delta\|_{L^2}^2
+&= 2(\overline{u}_\varepsilon' - \overline{u}_\delta', \overline{u}_\varepsilon - \overline{u}_\delta)_{L^2} \\
+&= 2\langle\overline{u}_\varepsilon' - \overline{u}_\delta', \overline{u}_\varepsilon - \overline{u}_\delta\rangle.
+\end{aligned}$$
+固定一个使 $\overline{u}_\varepsilon(s) \to \overline{u}(s)$ 于 $L^2(\Omega)$ 的时刻 $s \in (0, T)$，从 $s$ 积到任意 $t \in [0, T]$，再套用对偶范数控制 $|\langle\varphi, v\rangle| \le \|\varphi\|_{H^{-1}}\|v\|_{H_0^1} \le \frac{1}{2}\|\varphi\|_{H^{-1}}^2 + \frac{1}{2}\|v\|_{H_0^1}^2$：
+$$\begin{aligned}
+\|\overline{u}_\varepsilon(t) - \overline{u}_\delta(t)\|_{L^2}^2
+&\le \|\overline{u}_\varepsilon(s) - \overline{u}_\delta(s)\|_{L^2}^2 \\
+&\quad + \int_0^T\Bigl(\|\overline{u}_\varepsilon' - \overline{u}_\delta'\|_{H^{-1}}^2 + \|\overline{u}_\varepsilon - \overline{u}_\delta\|_{H_0^1}^2\Bigr)\,d\tau.
+\end{aligned}$$
+右端与 $t$ 无关，两边对 $t \in [0, T]$ 取最大值后随 $\varepsilon, \delta \to 0^+$ 趋于 $0$。因此 $\{\overline{u}_\varepsilon\}$ 在完备空间 $C([0, T]; L^2(\Omega))$ 中一致收敛到某个连续函数 $\widetilde{u} \in C([0, T]; L^2(\Omega))$；它与 $\overline{u}$ 几乎处处相等，即证（1）。
+
+**第三步：过极限得能量求导公式（2）。** 对单个光滑函数 $\overline{u}_\varepsilon$，由微积分基本定理有
+$$\|\overline{u}_\varepsilon(t)\|_{L^2}^2 = \|\overline{u}_\varepsilon(s)\|_{L^2}^2 + 2\int_s^t \langle\overline{u}_\varepsilon'(\tau), \overline{u}_\varepsilon(\tau)\rangle\,d\tau.$$
+因 $\overline{u}_\varepsilon' \to \overline{u}'$ 于 $L^2(0, T; H^{-1})$ 且 $\overline{u}_\varepsilon \to \overline{u}$ 于 $L^2(0, T; H_0^1)$（均为按范数的强收敛，加减交叉项套 Cauchy–Schwarz 即可过极限），令 $\varepsilon \to 0^+$ 立得（2）。
+
+**第四步：对起点 $s$ 取平均得最大范数估计（3）。** 在（2）中套用对偶范数控制与 Cauchy–Young 不等式，对一切 $s, t \in [0, T]$ 均有
+$$\|\overline{u}(t)\|_{L^2}^2 \le \|\overline{u}(s)\|_{L^2}^2 + \int_0^T \|\overline{u}'(\tau)\|_{H^{-1}}^2\,d\tau + \int_0^T \|\overline{u}(\tau)\|_{H_0^1}^2\,d\tau.$$
+两边关于 $s \in [0, T]$ 积分后除以 $T$（并利用 $\|\overline{u}(s)\|_{L^2} \le \|\overline{u}(s)\|_{H_0^1}$），立得
+$$\|\overline{u}(t)\|_{L^2}^2 \le \left(1 + \frac{1}{T}\right)\|\overline{u}\|_{L^2(0, T; H_0^1)}^2 + \|\overline{u}'\|_{L^2(0, T; H^{-1})}^2,$$
+对 $t \in [0, T]$ 取最大值再开方即证（3）（可取 $C(T) = \sqrt{1 + 1/T}$）。$\square$
 
 ---
 
 # 6.3 双线性型估计与弱解的唯一性
 
-为对弱解做能量估计，先刻画双线性型 $B[u, v; t]$ 的上界（有界性）与下界（Gårding 不等式）：
+## 整体思路：从热方程的能量递减出发，为什么需要引理 6.3 和命题 6.4？
 
-**引理 6.3（双线性型的有界性与 Gårding 不等式）**：在 §6.1 假设下，存在与 $t$ 无关的常数 $M > 0$ 与 $\beta > 0, \gamma \ge 0$，使得对几乎处处的 $t \in [0, T]$ 与一切 $u, v \in H_0^1(\Omega)$：
-1. $|B[u, v; t]| \le M\|u\|_{H_0^1}\|v\|_{H_0^1}$；
-2. $B[u, u; t] \ge \beta\|u\|_{H_0^1}^2 - \gamma\|u\|_{L^2}^2$。
+本节要证明线性抛物方程**弱解的唯一性**（定理 6.2）——按线性性把两个解相减，问题归结为：当源项 $f = 0$、初值 $g = 0$ 且边值 $u|_{\partial\Omega} = 0$ 时，必有 $u \equiv 0$。
 
-**证明**：
-1. 记 $\|a\|_\infty := \max_{i,j}\|a_{ij}\|_{L^\infty}$，类似记 $\|b\|_\infty, \|c\|_\infty$。由 Cauchy–Schwarz 不等式与 $\|h\|_{L^2}, \|\nabla h\|_{L^2} \le \|h\|_{H_0^1}$：
-   $$|B[u, v; t]| \le d^2\|a\|_\infty\|\nabla u\|_{L^2}\|\nabla v\|_{L^2} + d\|b\|_\infty\|\nabla u\|_{L^2}\|v\|_{L^2} + \|c\|_\infty\|u\|_{L^2}\|v\|_{L^2} \le M\|u\|_{H_0^1}\|v\|_{H_0^1}.$$
-2. 对 $B[u, u; t]$，主部由一致椭圆性给出 $\theta\|\nabla u\|_{L^2}^2$；一阶项用带参数 Cauchy–Young 不等式以小系数 $\varepsilon$ 吸收到主部中（修正原讲义漏平方的笔误）：
+**先看最熟悉的热方程 $u_t - \Delta u = 0$（光滑解）怎么做**：方程两边乘以 $u$ 并在 $\Omega$ 上积分，对 $-\Delta u\cdot u$ 分部积分（边界项因 $u|_{\partial\Omega} = 0$ 消失），立刻得到总 $L^2$-能量的变化率：
+$$\frac{1}{2}\frac{d}{dt}\int_\Omega u^2\,dx + \int_\Omega |\nabla u|^2\,dx = 0 \implies \frac{d}{dt}\|u(t)\|_{L^2}^2 = -2\|\nabla u(t)\|_{L^2}^2 \le 0.$$
+也就是说，热传导中总能量只减不增；初值为零（$\|u(0)\|_{L^2}^2 = 0$），能量就只能永远是零，故 $u \equiv 0$。
+
+**现在把热方程推广到本章的一般线性抛物弱解 $u_t + Lu = 0$，恰好出现两个新问题——本节的引理 6.3 与命题 6.4 正是逐一解决这两个问题**：
+
+1. **新问题 1（一般算子 $L$ 取代 $-\Delta$）$\longrightarrow$ 引理 6.3**：在热方程里，$\int_\Omega (-\Delta u)u\,dx = \int_\Omega |\nabla u|^2\,dx$ 永远非负；换成一般算子 $Lu = -\operatorname{div}(A\nabla u) + b\cdot\nabla u + cu$ 后，分部积分一次得到的是对角能量 $B[u, u; t] = \int_\Omega \bigl((A\nabla u)\cdot\nabla u + (b\cdot\nabla u)u + c u^2\bigr)\,dx$。它的扩散主部 $(A\nabla u)\cdot\nabla u \ge \theta|\nabla u|^2$ 依然像热方程一样耗散能量，但低阶项 $b\cdot\nabla u + cu$ 可能是负的，会往系统里注入能量！
+
+   **引理 6.3(2)（Gårding 不等式）**证明：低阶项最多只把能量往下拉 $-\gamma\|u\|_{L^2}^2$，即 $B[u, u; t] \ge \beta\|u\|_{H_0^1}^2 - \gamma\|u\|_{L^2}^2$。于是即便能量不再单调递减，增长速率也至多是指数级 $\frac{d}{dt}\|u(t)\|_{L^2}^2 \le 2\gamma\|u(t)\|_{L^2}^2$——初值为零时，由 Gronwall 不等式它依然只能恒为零！*(同时，引理 6.3(1) 给出上界 $|B[u, v; t]| \le M\|u\|_{H_0^1}\|v\|_{H_0^1}$，用于下面命题 6.4 的连续泛函逼近，以及 §6.4 控住 $\overline{u}_m'$。)*
+
+2. **新问题 2（弱解不能逐点代入随时间变化的 $\overline{u}(t)$）$\longrightarrow$ 命题 6.4**：上面的能量法需要把测试函数取成解本身 $v = \overline{u}(t)$，再对时间从 $0$ 积到 $t$。但弱解定义（定义 6.2）只保证“对每个**不随时间变化**的固定 $v \in H_0^1(\Omega)$，等式在 $[0, T]$ 除一个依赖 $v$ 的零测集外成立”；当 $t$ 变化时 $\overline{u}(t)$ 取遍不可数多个函数，不能直接逐点代入。**命题 6.4** 借助可数正交基与引理 6.3(1) 的有界性，把弱方程升级为对**一切随时间变化的测试函数 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$** 成立的时间积分等式。
+
+3. **合龙证唯一性 $\longrightarrow$ 定理 6.2**：在命题 6.4 中合法代入 $\overline{v}(s) = \mathbf{1}_{[0, t]}(s)\overline{u}(s)$，左边时间导数积分由能量求导公式（引理 6.1(2)）化为 $\frac{1}{2}\|\overline{u}(t)\|_{L^2}^2$，空间项由 Gårding 不等式（引理 6.3(2)）给出下界 $-\gamma\int_0^t \|\overline{u}(s)\|_{L^2}^2\,ds$，套 Gronwall 不等式立得 $\overline{u} \equiv 0$。
+
+---
+
+## 1. 双线性型的有界性与 Gårding 不等式
+
+回忆 §6.2：$B[u, v; t]$ 就是把 $\int_\Omega (Lu)v\,dx$ 分部积分一次后的表达式——本质上是**带正定权矩阵 $A$ 的梯度内积 $\int_\Omega (A\nabla u)\cdot\nabla v\,dx$（热方程下即 $\int_\Omega \nabla u\cdot\nabla v\,dx$），再叠加两个低阶项**：
+$$B[u, v; t] = \int_\Omega \Bigl((A\nabla u)\cdot\nabla v + (b\cdot\nabla u)\,v + c\,u v\Bigr)\,dx,$$
+其中 $H_0^1$ 范数满足 $\|h\|_{H_0^1}^2 = \|h\|_{L^2}^2 + \|\nabla h\|_{L^2}^2$（故 $\|h\|_{L^2}$ 与每个偏导数 $\|h_{x_i}\|_{L^2} \le \|\nabla h\|_{L^2}$ 均不超过 $\|h\|_{H_0^1}$）。
+
+用最简原型一眼看清引理 6.3 究竟在说什么：
+- 在标准热方程（$B[u, v] = \int_\Omega \nabla u\cdot\nabla v\,dx$）中，Cauchy–Schwarz 立刻给出上界 $|B[u, v]| \le \|\nabla u\|_{L^2}\|\nabla v\|_{L^2} \le \|u\|_{H_0^1}\|v\|_{H_0^1}$，而对角能量 $B[u, u] = \|\nabla u\|_{L^2}^2$ 天然非负；
+- 在一维变系数热方程（$B[u, v] = \int_0^1 a(x) u_x v_x\,dx$，$a \ge \theta > 0$）中，对角能量 $B[u, u] = \int_0^1 a|u_x|^2\,dx \ge \theta\|u_x\|_{L^2}^2$ 同样保持正定；
+- **引理 6.3 做的事，就是把这两条最直白的性质推广到带低阶项 $(b\cdot\nabla u + cu)$ 的一般一致椭圆算子 $L$**：上界照样受 $\|u\|_{H_0^1}\|v\|_{H_0^1}$ 控制；下界中扩散主部依然保住一半正能量 $\frac{\theta}{2}\|u\|_{H_0^1}^2$，低阶项带来的负面扰动全部被归拢到一个 $-\gamma\|u\|_{L^2}^2$ 里。
+
+**引理 6.3（双线性型的有界性与 Gårding 不等式）**：在 §6.1 假设下（一致椭圆常数 $\theta > 0$，系数 $a_{ij}, b_i, c \in L^\infty(\Omega_T)$），存在与 $t$ 无关的常数 $M > 0$ 与 $\beta > 0,\ \gamma \ge 0$，使得对几乎处处的 $t \in [0, T]$ 与一切 $u, v \in H_0^1(\Omega)$：
+1. **有界性（上界）**：$|B[u, v; t]| \le M\|u\|_{H_0^1}\|v\|_{H_0^1}$；
+2. **Gårding 不等式（下界）**：$B[u, u; t] \ge \beta\|u\|_{H_0^1}^2 - \gamma\|u\|_{L^2}^2$。
+
+**证明**：记系数的一致上界为 $A_\infty := \max_{i, j}\|a_{ij}\|_{L^\infty}$、$B_\infty := \max_i\|b_i\|_{L^\infty}$、$C_\infty := \|c\|_{L^\infty}$。
+
+**（1）有界性（上界）**：思路很直接——把三项里的系数 $a_{ij}, b_i, c$ 各自提取出 $L^\infty$ 上界，剩下的导数与函数乘积全部用 Cauchy–Schwarz 不等式放大成 $L^2$ 范数乘积，再统一放大成 $H_0^1$ 范数。逐项计算：
+- 二阶项（共 $d^2$ 项）：每项 $\left|\int_\Omega a_{ij} u_{x_i} v_{x_j}\,dx\right| \le A_\infty\|u_{x_i}\|_{L^2}\|v_{x_j}\|_{L^2} \le A_\infty\|\nabla u\|_{L^2}\|\nabla v\|_{L^2}$，求和不超过 $d^2 A_\infty\|\nabla u\|_{L^2}\|\nabla v\|_{L^2}$；
+- 一阶项（共 $d$ 项）：每项 $\left|\int_\Omega b_i u_{x_i} v\,dx\right| \le B_\infty\|u_{x_i}\|_{L^2}\|v\|_{L^2} \le B_\infty\|\nabla u\|_{L^2}\|v\|_{L^2}$，求和不超过 $d B_\infty\|\nabla u\|_{L^2}\|v\|_{L^2}$；
+- 零阶项：$\left|\int_\Omega c u v\,dx\right| \le C_\infty\|u\|_{L^2}\|v\|_{L^2}$。
+
+将三项相加，并利用 $\|\nabla u\|_{L^2}, \|u\|_{L^2} \le \|u\|_{H_0^1}$（对 $v$ 同理），立得
+$$|B[u, v; t]| \le \bigl(d^2 A_\infty + d B_\infty + C_\infty\bigr)\|u\|_{H_0^1}\|v\|_{H_0^1} =: M\|u\|_{H_0^1}\|v\|_{H_0^1}.$$
+
+**（2）Gårding 不等式（下界）**：核心直觉是**二阶椭圆主部提供正能量 $+\theta\|\nabla u\|_{L^2}^2$，低阶项（$b_i, c$）可能带负号捣乱，但一阶交叉项可以把梯度部分以小系数丢回主部吸收掉，代价只是在低阶项 $\|u\|_{L^2}^2$ 里多扣一点**。具体分三步：
+
+1. **分离正主部与负扰动**：对 $B[u, u; t]$，二阶主部由一致椭圆性直接给出正下界 $\int_\Omega \sum_{i,j} a_{ij} u_{x_i} u_{x_j}\,dx \ge \theta\|\nabla u\|_{L^2}^2$；一阶项与零阶项则按（1）中的估计取最坏负界，得
+   $$B[u, u; t] \ge \theta\|\nabla u\|_{L^2}^2 - d B_\infty\|\nabla u\|_{L^2}\|u\|_{L^2} - C_\infty\|u\|_{L^2}^2.$$
+2. **用带参数 Cauchy–Young 吸收交叉项**：套用 $pq \le \varepsilon p^2 + \frac{1}{4\varepsilon}q^2$（取 $p = \|\nabla u\|_{L^2}$、$q = d B_\infty\|u\|_{L^2}$），刻意选取 $\varepsilon = \frac{\theta}{2}$——把交叉项里的 $\|\nabla u\|_{L^2}^2$ 丢回主部吃掉一半正能量（保留另一半 $\frac{\theta}{2}\|\nabla u\|_{L^2}^2$），代价是 $\|u\|_{L^2}^2$ 前多扣 $\frac{d^2 B_\infty^2}{2\theta}$（修正原讲义漏平方的笔误）：
    $$\begin{aligned}
-   B[u, u; t] &\ge \theta\|\nabla u\|_{L^2}^2 - d\|b\|_\infty\|\nabla u\|_{L^2}\|u\|_{L^2} - \|c\|_\infty\|u\|_{L^2}^2 \\
-   &\ge (\theta - \varepsilon)\|\nabla u\|_{L^2}^2 - \left(\|c\|_\infty + \frac{d^2\|b\|_\infty^2}{4\varepsilon}\right)\|u\|_{L^2}^2.
+   B[u, u; t]
+   &\ge \left(\theta - \frac{\theta}{2}\right)\|\nabla u\|_{L^2}^2 - \left(C_\infty + \frac{d^2 B_\infty^2}{2\theta}\right)\|u\|_{L^2}^2 \\
+   &= \frac{\theta}{2}\|\nabla u\|_{L^2}^2 - \left(C_\infty + \frac{d^2 B_\infty^2}{2\theta}\right)\|u\|_{L^2}^2.
    \end{aligned}$$
-   取 $\varepsilon = \frac{\theta}{2}$，再用 $\|u\|_{H_0^1}^2 = \|\nabla u\|_{L^2}^2 + \|u\|_{L^2}^2$ 直接配出 $\|u\|_{H_0^1}^2$（无需额外调用 Poincaré 不等式）：
-   $$B[u, u; t] \ge \frac{\theta}{2}\|u\|_{H_0^1}^2 - \left(\|c\|_\infty + \frac{d^2\|b\|_\infty^2}{2\theta} + \frac{\theta}{2}\right)\|u\|_{L^2}^2 =: \beta\|u\|_{H_0^1}^2 - \gamma\|u\|_{L^2}^2. \quad \square$$
+3. **加减一项配成完整 $H_0^1$ 范数**：因为 $\|u\|_{H_0^1}^2 = \|\nabla u\|_{L^2}^2 + \|u\|_{L^2}^2$，直接把 $\frac{\theta}{2}\|\nabla u\|_{L^2}^2$ 改写成 $\frac{\theta}{2}\|u\|_{H_0^1}^2 - \frac{\theta}{2}\|u\|_{L^2}^2$（这样一步到位，连 Poincaré 不等式都用不着）：
+   $$\begin{aligned}
+   B[u, u; t]
+   &\ge \frac{\theta}{2}\|u\|_{H_0^1}^2 - \left(C_\infty + \frac{d^2 B_\infty^2}{2\theta} + \frac{\theta}{2}\right)\|u\|_{L^2}^2 \\
+   &=: \beta\|u\|_{H_0^1}^2 - \gamma\|u\|_{L^2}^2. \quad \square
+   \end{aligned}$$
 
-在利用弱方程证唯一性时，我们需要把**随时间变化的测试函数** $\overline{v}(t)$（特别是 $\overline{v}(s) = \mathbf{1}_{[0, t]}(s)\overline{u}(s)$）代入弱方程并关于时间积分。为什么不能直接说“在弱解定义（定义 6.2）里对每个 $t$ 逐点代入 $v = \overline{v}(t)$”？因为弱解定义对每个固定 $v$ 允许有一个零测例外集，而 $\overline{v}(t)$ 可能取遍不可数多个函数，不可数个零测集的并未必是零测集。借助 $H_0^1(\Omega)$ 的可数正交基，下面这条命题一次跨过这个障碍：
+*(用途提示：本节证唯一性时直接丢去非负的 $\beta\|u\|_{H_0^1}^2$，只需 $B[u, u; t] \ge -\gamma\|u\|_{L^2}^2$；下一节 §6.4 证存在性时则保留 $\beta\|u\|_{H_0^1}^2$ 来控住梯度能量 $\int_0^T \|\overline{u}_m\|_{H_0^1}^2\,dt$。)*
 
-**命题 6.4（时间积分形式的弱方程）**：若 $\overline{u}$ 是弱解，则对一切 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$ 均有
+---
+
+## 2. 升级到时间积分弱方程与唯一性定理
+
+**命题 6.4（时间积分形式的弱方程）**：若 $\overline{u}$ 是弱解，则对一切随时间变化的测试函数 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$ 均有
 $$\int_0^T \Bigl(\langle\overline{u}'(t), \overline{v}(t)\rangle + B[\overline{u}(t), \overline{v}(t); t]\Bigr)\,dt = \int_0^T (\overline{f}(t), \overline{v}(t))\,dt$$
 （修正原讲义右端误将 $\overline{v}(t)$ 写作 $\overline{u}(t)$ 的笔误）。
 
-**证明**：取可分 Hilbert 空间 $H_0^1(\Omega)$ 的一组标准正交基 $\{w_k\}_{k=1}^\infty$。对每个固定的基元 $w_k$，定义 6.2 的等式几乎处处成立，两边乘以任意光滑标量函数 $h_k \in C_c^\infty(0, T)$ 并在 $[0, T]$ 上积分，再按线性性求和，可知上述积分等式对一切有限和 $\overline{v}(t) = \sum_{k=1}^N h_k(t)w_k$ 均成立。
+**证明**：思路是三步标准逼近——先对**有限基组合**直接成立（只用到可数个固定基元，绕开不可数个零测集障碍）$\to$ 证两端之差是连续线性泛函 $\to$ 稠密逼近推广到任意 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$。
 
-记等式两端之差为线性泛函 $F[\overline{v}]$。由对偶范数控制、双线性型的有界性（引理 6.3(1)）以及关于时间 $t$ 的 Cauchy–Schwarz 不等式，
-$$|F[\overline{v}]| \le \Bigl(\|\overline{u}'\|_{L^2(0, T; H^{-1})} + M\|\overline{u}\|_{L^2(0, T; H_0^1)} + \|\overline{f}\|_{L^2(0, T; L^2)}\Bigr)\|\overline{v}\|_{L^2(0, T; H_0^1)},$$
-故 $F$ 是 $L^2(0, T; H_0^1(\Omega))$ 上的连续线性泛函（修正原讲义误用静态范数 $\|\cdot\|_{H_0^1(\Omega)}$ 的笔误）。任给 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$，可先展开为 $\overline{v}(t) = \sum_{k=1}^\infty c_k(t)w_k$（其中 $c_k(t) = (\overline{v}(t), w_k)_{H_0^1} \in L^2(0, T)$），截断到前 $N$ 项再把每个标量函数 $c_k \in L^2(0, T)$ 用光滑函数 $h_k \in C_c^\infty(0, T)$ 逼近，即得序列 $\overline{v}_n \in \operatorname{span}\{h_k(t)w_k\}$ 满足 $\|\overline{v}_n - \overline{v}\|_{L^2(0, T; H_0^1)} \to 0$。于是 $|F[\overline{v}]| = |F[\overline{v} - \overline{v}_n]| \le C\|\overline{v} - \overline{v}_n\|_{L^2(0, T; H_0^1)} \to 0$，即 $F[\overline{v}] = 0$。$\square$
+1. **对有限基组合成立**：取可分 Hilbert 空间 $H_0^1(\Omega)$ 的可数标准正交基 $\{w_k\}_{k=1}^\infty$。对每个固定的基元 $w_k$，弱解定义（定义 6.2）的等式在 $[0, T]$ 上几乎处处成立；两边乘以任意标量函数 $h_k \in C_c^\infty(0, T)$ 并在 $[0, T]$ 上积分，再对 $k = 1, \dots, N$ 求和，立知积分等式对一切有限和 $\overline{v}(t) = \sum_{k=1}^N h_k(t)w_k$ 均成立。
+
+2. **证两端之差 $F[\overline{v}]$ 是连续线性泛函**：记等式两端之差为 $F[\overline{v}]$。先对每个时刻 $t$ 分别用对偶范数控制、双线性型的有界性（引理 6.3(1)）与 Cauchy–Schwarz 不等式，再对时间 $t \in [0, T]$ 套一次 Cauchy–Schwarz 不等式：
+   $$\begin{aligned}
+   |F[\overline{v}]|
+   &\le \int_0^T \Bigl(\|\overline{u}'(t)\|_{H^{-1}} + M\|\overline{u}(t)\|_{H_0^1} + \|\overline{f}(t)\|_{L^2}\Bigr)\|\overline{v}(t)\|_{H_0^1}\,dt \\
+   &\le C\,\|\overline{v}\|_{L^2(0, T; H_0^1)},
+   \end{aligned}$$
+   其中 $C := \|\overline{u}'\|_{L^2(0, T; H^{-1})} + M\|\overline{u}\|_{L^2(0, T; H_0^1)} + \|\overline{f}\|_{L^2(0, T; L^2)} < \infty$（修正原讲义误用静态范数 $\|\cdot\|_{H_0^1(\Omega)}$ 的笔误）。
+
+3. **稠密逼近收尾**：任取 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$，按正交基展开为 $\overline{v}(t) = \sum_{k=1}^\infty c_k(t)w_k$（系数 $c_k(t) = (\overline{v}(t), w_k)_{H_0^1} \in L^2(0, T)$）。先截断到前 $N$ 项，再将每个标量函数 $c_k \in L^2(0, T)$ 用光滑函数 $h_k \in C_c^\infty(0, T)$ 逼近，即得序列 $\overline{v}_n \in \operatorname{span}\{h_k(t)w_k\}$ 满足 $\|\overline{v}_n - \overline{v}\|_{L^2(0, T; H_0^1)} \to 0$。由第 1 步 $F[\overline{v}_n] = 0$ 与第 2 步的连续性，$|F[\overline{v}]| = |F[\overline{v} - \overline{v}_n]| \le C\|\overline{v} - \overline{v}_n\|_{L^2(0, T; H_0^1)} \to 0$，即 $F[\overline{v}] = 0$。$\square$
 
 **定理 6.2（弱解的唯一性）**：线性抛物型初边值问题的弱解至多唯一；等价地，当 $f = 0$ 且 $g = 0$ 时，唯一弱解为 $\overline{u} \equiv 0$。
 
-**证明**：由线性性，取两弱解之差即归结为 $f = 0,\ g = 0$ 的情形。在时间积分弱方程（命题 6.4）中对任意固定 $t \in [0, T]$ 取 $\overline{v}(s) := \mathbf{1}_{[0, t]}(s)\overline{u}(s) \in L^2(0, T; H_0^1(\Omega))$，得
+**证明**：由线性性，取两弱解之差即归结为 $f = 0,\ g = 0$。现在可以把本节开头的三行经典直觉严格落地：
+
+对任意固定 $t \in [0, T]$，在时间积分弱方程（命题 6.4）中取 $\overline{v}(s) := \mathbf{1}_{[0, t]}(s)\overline{u}(s) \in L^2(0, T; H_0^1(\Omega))$，得
 $$\int_0^t \langle\overline{u}'(s), \overline{u}(s)\rangle\,ds + \int_0^t B[\overline{u}(s), \overline{u}(s); s]\,ds = 0.$$
-由能量求导公式（引理 6.1(2)）及 $\overline{u}(0) = 0$，第一项恰好等于 $\frac{1}{2}\|\overline{u}(t)\|_{L^2}^2$；第二项由 Gårding 不等式（引理 6.3(2)）满足 $B[\overline{u}, \overline{u}; s] \ge -\gamma\|\overline{u}(s)\|_{L^2}^2$。整理得（补回原讲义遗漏的因子 $2$）：
+第一项由 $L^2$ 能量求导公式（引理 6.1(2)）及 $\overline{u}(0) = 0$ 恰等于 $\frac{1}{2}\|\overline{u}(t)\|_{L^2}^2$；第二项由 Gårding 不等式（引理 6.3(2)，丢去正项 $\beta\|\overline{u}\|_{H_0^1}^2 \ge 0$）满足 $B[\overline{u}, \overline{u}; s] \ge -\gamma\|\overline{u}(s)\|_{L^2}^2$。移项乘以 $2$（补回原讲义遗漏的因子 $2$）：
 $$\|\overline{u}(t)\|_{L^2}^2 \le 2\gamma\int_0^t \|\overline{u}(s)\|_{L^2}^2\,ds, \qquad \forall t \in [0, T].$$
 令 $E(t) := \int_0^t \|\overline{u}(s)\|_{L^2}^2\,ds$，则 $E'(t) \le 2\gamma E(t)$ 且 $E(0) = 0$，由 Gronwall 不等式得 $E(t) \equiv 0$，进而 $\|\overline{u}(t)\|_{L^2} \equiv 0$，即 $\overline{u} \equiv 0$。$\square$
 
 ### 配套习题（HW8 题 1）：变系数热方程的能量收敛估计
+
+**与 §6.2–6.3 理论的精确联系**：本题的一维变系数算子 $L_n w = -\partial_x(a_n\partial_x w)$ 正是本节一般理论最干净的具体特例（$d = 1,\ b = c = 0$，且因 $a_n(x) = 2 + n^{-1}\sin(n^2 x) \ge 1$，一致椭圆常数 $\theta = 1$）：
+- 它的双线性型就是最简单的加权梯度内积 $B_n[w, \varphi] = \int_0^1 a_n(x) w_x \varphi_x\,dx$，对角能量 $B_n[w_n, w_n] = \int_0^1 a_n |w_{n,x}|^2\,dx \ge \|\partial_x w_n\|^2$ 正是引理 6.3(2) 的无低阶项特例（$\gamma = 0$）；
+- 差函数 $w_n = u_n - v$ 满足的误差方程右端是散度型源项 $F_n = \partial_x\bigl((a_n - 2)\partial_x v\bigr)$——若强行展开求导会因 $a_n' = O(n)$ 而发散，但按 §6.2 的弱形式把它看作 $H^{-1}(0, 1)$ 泛函，配对 $\langle F_n, w_n\rangle = -\int_0^1 (a_n - 2)v_x w_{n,x}\,dx$ 直接受 $\frac{1}{n}\|v_x\|\|w_{n,x}\|$ 控制；
+- 于是把误差方程乘以 $w_n$ 积分（$\frac{1}{2}\frac{d}{dt}\|w_n\|^2 + B_n[w_n, w_n] = \langle F_n, w_n\rangle$），恰好就是 §6.3 能量法在带 $H^{-1}$ 源项时的直接应用：从正能量 $B_n[w_n, w_n] \ge \|\partial_x w_n\|^2$ 中划出一半 $\frac{1}{2}\|\partial_x w_n\|^2$，用 Cauchy–Young 吃掉右端交叉项即可！
 
 *(注：本节以下习题均取空间区域 $\Omega = (0, 1)$，并简记 $\|\cdot\| := \|\cdot\|_{L^2(0, 1)}$。)*
 
@@ -236,83 +331,104 @@ $$\frac{1}{n^2}\int_0^t \frac{\pi^2}{2}e^{-4\pi^2 s}\,ds = \frac{\pi^2}{2n^2}\cd
 
 # 6.4 线性方程的存在性：Galerkin 逼近
 
+## 整体思路：从分离变量推广到一般算子，构造弱解的三步路线图
+
+回忆第五章在区间 $(0, \pi)$ 上解热方程 $u_t - u_{xx} = f$ 的**分离变量法**：按特征基 $\sin(kx)$ 展开 $u(t, x) = \sum_{k=1}^\infty d_k(t)\sin(kx)$，每个模态解耦成独立的一阶 ODE $d_k' + k^2 d_k = f_k(t)$。对本章的一般变系数算子 $L$，不同模态之间会互相耦合，没法逐个单独解——**Galerkin 方法**就是分离变量法的自然推广，一共三步：
+
+1. **有限维截断（第 1 节）**：先只取前 $m$ 个特征基张成有限维子空间 $\Omega_m$，把弱方程投影到 $\Omega_m$ 上，化成一个必有唯一解的 $m \times m$ 耦合线性 ODE 组，得到逼近解列 $\overline{u}_m$；
+2. **一致能量界（第 2 节，定理 6.5）**：类比 §4.8 变分法先证极小化序列有界才能抽弱极限，这里对 $\overline{u}_m$ 做与 §6.3 同源的能量测试（乘 $\overline{u}_m$ + Gårding 不等式 + Gronwall），证明 $\overline{u}_m$ 在 $L^2_t H_0^1$、$\overline{u}_m'$ 在 $L^2_t H^{-1}$ 中有一致上界（**与维数 $m$ 无关**）；
+3. **弱紧性取极限（第 3 节，定理 6.6）**：由 Hilbert 空间的弱序列紧性抽出弱收敛子列与极限 $\overline{u}$，依次验证时间导数、弱方程以及初值 $\overline{u}(0) = g$ 全部成立。
+
 ## 1. 有限维投影：把无限维 PDE 化为线性 ODE 组
 
-如何从无到有构造一个弱解？**Galerkin 方法**的思路与数值分析中的有限元 / 谱方法完全一致：把无限维空间 $H_0^1(\Omega)$ 截断成一串递增的有限维子空间 $\Omega_m$，在每个 $\Omega_m$ 上求解投影后的有限维线性常微分方程组得到逼近解 $\overline{u}_m$，再让 $m \to \infty$ 提取弱极限。
-
-为此，选取 $-\Delta$ 的 Dirichlet 特征函数列 $\{w_k\}_{k=1}^\infty$（前置工具 4），它**同时是 $L^2(\Omega)$ 的标准正交基，也是 $H_0^1(\Omega)$ 的正交基**。（这一双正交选择非常关键：它不仅使下面的 ODE 系数矩阵更干净，更是后文定理 6.5 第三步控住 $\|\overline{u}_m'\|_{H^{-1}}$ 严格成立的前提。）
+选取 $-\Delta$ 的 Dirichlet 特征函数列 $\{w_k\}_{k=1}^\infty$（前置工具 4），它**同时是 $L^2(\Omega)$ 的标准正交基，也是 $H_0^1(\Omega)$ 的正交基**。（为什么非要选双正交基？原因将在下面定理 6.5 第三步控住 $\|\overline{u}_m'\|_{H^{-1}}$ 时一目了然。）
 
 记 $\Omega_m := \operatorname{span}\{w_1, \dots, w_m\}$。对每个 $m \ge 1$，寻找形如
 $$\overline{u}_m(t) = \sum_{k=1}^m d_m^k(t) w_k$$
-的函数，要求它满足弱方程在 $\Omega_m$ 上的投影及初始投影条件：
+的逼近解，要求它满足弱方程在 $\Omega_m$ 上的投影及初始投影条件：
 $$\begin{cases}
 (\overline{u}_m'(t), w_j) + B[\overline{u}_m(t), w_j; t] = (\overline{f}(t), w_j), & 1 \le j \le m,\ \text{a.e. } t \in [0, T], \\
 d_m^j(0) = (g, w_j), & 1 \le j \le m.
 \end{cases}$$
-初值 $\overline{u}_m(0) = \sum_{k=1}^m (g, w_k)w_k =: \pi_{\Omega_m}g$ 正是 $g$ 在 $\Omega_m$ 上的 $L^2$ 正交投影，因此由 $L^2$ 正交展开（勾股定理 / Parseval 等式）立有 $\|\overline{u}_m(0)\|_{L^2}^2 = \sum_{k=1}^m (g, w_k)^2 \le \|g\|_{L^2}^2$，且当 $m \to \infty$ 时 $\overline{u}_m(0) \to g$ 于 $L^2(\Omega)$。
+初值 $\overline{u}_m(0) = \sum_{k=1}^m (g, w_k)w_k =: \pi_{\Omega_m}g$ 是 $g$ 在 $\Omega_m$ 上的 $L^2$ 正交投影，由勾股定理（Parseval 等式）立有 $\|\overline{u}_m(0)\|_{L^2}^2 = \sum_{k=1}^m (g, w_k)^2 \le \|g\|_{L^2}^2$，且当 $m \to \infty$ 时 $\overline{u}_m(0) \to g$ 于 $L^2(\Omega)$。
 
-代入 $\overline{u}_m(t) = \sum_{k=1}^m d_m^k(t)w_k$ 并记向量 $\overline{d}(t) = (d_m^1(t), \dots, d_m^m(t))^{\mathsf{T}}$、矩阵 $B_{jk}(t) := B[w_k, w_j; t]$、右端 $F_j(t) := (\overline{f}(t), w_j)$：
-- 在 $L^2$ 标准正交基下 $(w_k, w_j) = \delta_{kj}$，投影方程直接化为标准一阶线性 ODE 组
-  $$\overline{d}'(t) + B(t)\overline{d}(t) = \overline{F}(t), \qquad \overline{d}(0) = \bigl((g, w_1), \dots, (g, w_m)\bigr)^{\mathsf{T}}.$$
-  *(注：若改取一般线性无关基 $\{w_k\}$，则左边带有正定可逆矩阵 $A_{jk} = (w_k, w_j)$，化为 $A\overline{d}' + B\overline{d} = \overline{F}$，左乘 $A^{-1}$ 同样化为标准线性 ODE 组。)*
-- 因系数矩阵 $B(\cdot) \in L^\infty(0, T)$ 且 $\overline{F} \in L^2(0, T)$，由线性 ODE 的标准存在唯一性理论，对每个 $m \ge 1$ 存在唯一的绝对连续解 $\overline{d}(t)$，从而唯一确定逼近解 $\overline{u}_m$。
+记系数向量 $\overline{d}(t) = (d_m^1(t), \dots, d_m^m(t))^{\mathsf{T}}$、矩阵 $B_{jk}(t) := B[w_k, w_j; t]$、右端 $F_j(t) := (\overline{f}(t), w_j)$。（具体看热方程特例 $L = -\Delta$：因 $-\Delta w_k = \lambda_k w_k$，矩阵元 $B[w_k, w_j] = \int_\Omega \nabla w_k\cdot\nabla w_j\,dx = \lambda_k\delta_{kj}$ 退化为对角阵，ODE 组解耦为 $d_k' + \lambda_k d_k = F_k$；对一般算子 $L$，$B(t)$ 就是耦合各模态的刚度矩阵，见本节配套习题 3。）在 $L^2$ 标准正交基下 $(w_k, w_j) = \delta_{kj}$，投影方程直接化为标准一阶线性 ODE 组：
+$$\overline{d}'(t) + B(t)\overline{d}(t) = \overline{F}(t), \qquad \overline{d}(0) = \bigl((g, w_1), \dots, (g, w_m)\bigr)^{\mathsf{T}}.$$
+因系数矩阵 $B(\cdot) \in L^\infty(0, T)$ 且 $\overline{F} \in L^2(0, T)$，由线性 ODE 的标准存在唯一性理论，对每个 $m \ge 1$ 存在唯一的绝对连续解 $\overline{d}(t)$，从而唯一确定逼近解 $\overline{u}_m$。
 
 ## 2. 关于维数 $m$ 一致的能量估计
 
-要让 $m \to \infty$ 时套用 Hilbert 空间弱序列紧性抽出弱收敛子列，必须先证明 $\{\overline{u}_m\}$ 与 $\{\overline{u}_m'\}$ 的范数有**不依赖于 $m$ 的一致上界**：
-
 **定理 6.5（能量估计）**：存在仅依赖 $\Omega, T$ 与 $L$ 的系数（**与 $m$ 无关**）的常数 $C > 0$，使得对一切 $m \ge 1$ 均有
-$$\max_{0\le t\le T}\|\overline{u}_m(t)\|_{L^2(\Omega)} + \|\overline{u}_m\|_{L^2(0, T; H_0^1(\Omega))} + \|\overline{u}_m'\|_{L^2(0, T; H^{-1}(\Omega))} \le C\Bigl(\|\overline{f}\|_{L^2(0, T; L^2(\Omega))} + \|g\|_{L^2(\Omega)}\Bigr).$$
+$$\begin{aligned}
+\max_{0\le t\le T}\|\overline{u}_m(t)\|_{L^2(\Omega)} &+ \|\overline{u}_m\|_{L^2(0, T; H_0^1(\Omega))} + \|\overline{u}_m'\|_{L^2(0, T; H^{-1}(\Omega))} \\
+&\le C\Bigl(\|\overline{f}\|_{L^2(0, T; L^2(\Omega))} + \|g\|_{L^2(\Omega)}\Bigr).
+\end{aligned}$$
 
-**证明**：分三步依次控住左端三项。
+**证明**：分三步依次控住左端三项——前两步是标准抛物能量法（先 Gronwall 控 $L^2$、再积分控 $H_0^1$），第三步借助双正交基把 $H_0^1$ 估计传给时间导数 $\overline{u}_m'$。
 
-**第一步：建立基本微分不等式并控住 $\max_t \|\overline{u}_m(t)\|_{L^2}$。**
+**第一步：建立核心能量不等式，并用 Gronwall 控住 $\max_t \|\overline{u}_m(t)\|_{L^2}$。**
 将第 $j$ 条投影方程乘以 $d_m^j(t)$ 并对 $j = 1, \dots, m$ 求和，得到
 $$(\overline{u}_m'(t), \overline{u}_m(t)) + B[\overline{u}_m(t), \overline{u}_m(t); t] = (\overline{f}(t), \overline{u}_m(t)).$$
-左端第一项为 $\frac{d}{dt}\bigl(\frac{1}{2}\|\overline{u}_m(t)\|_{L^2}^2\bigr)$，第二项套 Gårding 不等式（引理 6.3(2)），右端套 Cauchy–Young 不等式 $|(\overline{f}, \overline{u}_m)| \le \frac{1}{2}\|\overline{f}\|_{L^2}^2 + \frac{1}{2}\|\overline{u}_m\|_{L^2}^2$，合并得核心能量不等式：
+左端第一项即 $\frac{d}{dt}\bigl(\frac{1}{2}\|\overline{u}_m(t)\|_{L^2}^2\bigr)$，第二项套 Gårding 不等式（引理 6.3(2)），右端套 Cauchy–Young 不等式 $|(\overline{f}, \overline{u}_m)| \le \frac{1}{2}\|\overline{f}\|_{L^2}^2 + \frac{1}{2}\|\overline{u}_m\|_{L^2}^2$，合并得**核心能量不等式**：
 $$\frac{d}{dt}\left(\frac{1}{2}\|\overline{u}_m(t)\|_{L^2}^2\right) + \beta\|\overline{u}_m(t)\|_{H_0^1}^2 \le \frac{1}{2}\|\overline{f}(t)\|_{L^2}^2 + \left(\frac{1}{2} + \gamma\right)\|\overline{u}_m(t)\|_{L^2}^2.$$
-记 $\eta(t) := \|\overline{u}_m(t)\|_{L^2}^2$、$\xi(t) := \|\overline{f}(t)\|_{L^2}^2$，丢去左端非负项 $\beta\|\overline{u}_m\|_{H_0^1}^2$ 即得 $\eta'(t) \le (1 + 2\gamma)\eta(t) + \xi(t)$。由 Gronwall 不等式及 $\eta(0) = \|\pi_{\Omega_m}g\|_{L^2}^2 \le \|g\|_{L^2}^2$（修正原讲义漏写 $\|\overline{f}\|_{L^2(0,T;L^2)}$ 平方的笔误）：
+丢去左端非负项 $\beta\|\overline{u}_m\|_{H_0^1}^2$，记 $\eta(t) := \|\overline{u}_m(t)\|_{L^2}^2$、$\xi(t) := \|\overline{f}(t)\|_{L^2}^2$，即得 $\eta'(t) \le (1 + 2\gamma)\eta(t) + \xi(t)$。由 Gronwall 不等式及 $\eta(0) = \|\pi_{\Omega_m}g\|_{L^2}^2 \le \|g\|_{L^2}^2$（修正原讲义漏写 $\|\overline{f}\|_{L^2(0,T;L^2)}$ 平方的笔误）：
 $$\max_{0\le t\le T}\|\overline{u}_m(t)\|_{L^2}^2 \le e^{(1 + 2\gamma)T}\left(\|g\|_{L^2}^2 + \|\overline{f}\|_{L^2(0, T; L^2)}^2\right).$$
 
-**第二步：积分核心能量不等式控住 $\|\overline{u}_m\|_{L^2(0, T; H_0^1)}$。**
-将核心能量不等式在 $[0, T]$ 上积分，利用 $\frac{1}{2}\|\overline{u}_m(T)\|_{L^2}^2 \ge 0$ 与第一步的上界：
-$$\beta\int_0^T \|\overline{u}_m(t)\|_{H_0^1}^2\,dt \le \frac{1}{2}\|g\|_{L^2}^2 + \frac{1}{2}\|\overline{f}\|_{L^2(0, T; L^2)}^2 + \left(\frac{1}{2} + \gamma\right)T\max_{0\le t\le T}\|\overline{u}_m(t)\|_{L^2}^2 \le C_1\left(\|g\|_{L^2}^2 + \|\overline{f}\|_{L^2(0, T; L^2)}^2\right).$$
+**第二步：积分核心能量不等式，控住 $\|\overline{u}_m\|_{L^2(0, T; H_0^1)}$。**
+将核心能量不等式在 $[0, T]$ 上积分，丢去左端 $\frac{1}{2}\|\overline{u}_m(T)\|_{L^2}^2 \ge 0$ 并代入第一步的上界：
+$$\begin{aligned}
+\beta\int_0^T \|\overline{u}_m(t)\|_{H_0^1}^2\,dt
+&\le \frac{1}{2}\|g\|_{L^2}^2 + \frac{1}{2}\|\overline{f}\|_{L^2(0, T; L^2)}^2 + \left(\frac{1}{2} + \gamma\right)T\max_{0\le t\le T}\|\overline{u}_m(t)\|_{L^2}^2 \\
+&\le C_1\left(\|g\|_{L^2}^2 + \|\overline{f}\|_{L^2(0, T; L^2)}^2\right).
+\end{aligned}$$
 
 **第三步：利用双正交基控住 $\|\overline{u}_m'\|_{L^2(0, T; H^{-1})}$。**
-按 $H^{-1}$ 范数的定义，任取 $v \in H_0^1(\Omega)$ 且 $\|v\|_{H_0^1} \le 1$，将其按 $L^2$-正交分解为 $v = v_1 + v_2$，其中 $v_1 := \sum_{k=1}^m (v, w_k)_{L^2}w_k \in \Omega_m$、$v_2 := v - v_1 \perp_{L^2} \Omega_m$。
+按 $H^{-1}$ 范数的定义，我们需要对**任意**满足 $\|v\|_{H_0^1} \le 1$ 的 $v \in H_0^1(\Omega)$ 估计 $|\langle \overline{u}_m'(t), v\rangle|$。这里的障碍在于：$\overline{u}_m$ 只对落在有限维空间 $\Omega_m$ 里的测试函数满足投影方程，对一般的 $v \in H_0^1(\Omega)$ 并不能直接代方程！
 
-此处正是挑选 $-\Delta$ 特征基的威力所在：对每个 $1 \le j \le m$，分部积分配 $-\Delta w_j = \lambda_j w_j$ 立得
-$$(v_2, w_j)_{H_0^1} = (v_2, w_j)_{L^2} + (\nabla v_2, \nabla w_j)_{L^2} = (v_2, w_j)_{L^2} + (v_2, -\Delta w_j)_{L^2} = (1 + \lambda_j)(v_2, w_j)_{L^2} = 0,$$
-故 $v_2$ 与 $v_1$ 在 $H_0^1(\Omega)$ 中也正交！由勾股定理立有 $\|v_1\|_{H_0^1}^2 \le \|v_1\|_{H_0^1}^2 + \|v_2\|_{H_0^1}^2 = \|v\|_{H_0^1}^2 \le 1$。同时因 $\overline{u}_m'(t) \in \Omega_m$ 与 $v_2$ 在 $L^2$ 中正交，投影方程与双线性型的有界性（引理 6.3(1)）直接给出（修正原讲义把 $v_1$ 误写为 $v$ 以及多写平方的笔误）：
-$$|\langle\overline{u}_m'(t), v\rangle| = |(\overline{u}_m'(t), v_1)| = \bigl|(\overline{f}(t), v_1) - B[\overline{u}_m(t), v_1; t]\bigr| \le \bigl(\|\overline{f}(t)\|_{L^2} + M\|\overline{u}_m(t)\|_{H_0^1}\bigr)\|v_1\|_{H_0^1} \le C_2\bigl(\|\overline{f}(t)\|_{L^2} + \|\overline{u}_m(t)\|_{H_0^1}\bigr).$$
-对所有 $\|v\|_{H_0^1} \le 1$ 取上确界得 $\|\overline{u}_m'(t)\|_{H^{-1}} \le C_2(\|\overline{f}(t)\|_{L^2} + \|\overline{u}_m(t)\|_{H_0^1})$；两边平方并在 $[0, T]$ 上积分，代入第二步的上界即得第三项估计。合并三步开方即证。$\square$
+破解方法是把 $v$ 按 $L^2$-正交分解为 $v = v_1 + v_2$，其中 $v_1 := \sum_{k=1}^m (v, w_k)_{L^2}w_k \in \Omega_m$、$v_2 := v - v_1 \perp_{L^2} \Omega_m$。此时 $\overline{u}_m'(t) \in \Omega_m$ 与 $v_2$ 在 $L^2$ 中正交，故 $\langle\overline{u}_m'(t), v\rangle = (\overline{u}_m'(t), v_1)$ 可以代进投影方程！但代完之后出现的是 $\|v_1\|_{H_0^1}$——**这正是前面必须选用 $-\Delta$ 双正交特征基的原因**：对每个 $1 \le j \le m$，分部积分配 $-\Delta w_j = \lambda_j w_j$ 立得
+$$(v_2, w_j)_{H_0^1} = (v_2, w_j)_{L^2} + (v_2, -\Delta w_j)_{L^2} = (1 + \lambda_j)(v_2, w_j)_{L^2} = 0,$$
+故 $v_2$ 与 $v_1$ 在 $H_0^1(\Omega)$ 中也正交，由勾股定理立刻有 $\|v_1\|_{H_0^1} \le \|v\|_{H_0^1} \le 1$！
+
+于是代入投影方程并用双线性型的有界性（引理 6.3(1)；修正原讲义把 $v_1$ 误写为 $v$ 以及多写平方的笔误）：
+$$\begin{aligned}
+|\langle\overline{u}_m'(t), v\rangle|
+&= |(\overline{u}_m'(t), v_1)| = \bigl|(\overline{f}(t), v_1) - B[\overline{u}_m(t), v_1; t]\bigr| \\
+&\le \bigl(\|\overline{f}(t)\|_{L^2} + M\|\overline{u}_m(t)\|_{H_0^1}\bigr)\|v_1\|_{H_0^1} \le C_2\bigl(\|\overline{f}(t)\|_{L^2} + \|\overline{u}_m(t)\|_{H_0^1}\bigr).
+\end{aligned}$$
+对一切 $\|v\|_{H_0^1} \le 1$ 取上确界得 $\|\overline{u}_m'(t)\|_{H^{-1}} \le C_2(\|\overline{f}(t)\|_{L^2} + \|\overline{u}_m(t)\|_{H_0^1})$；两边平方在 $[0, T]$ 上积分，代入第二步上界即得第三项估计。合并三步开方即证。$\square$
 
 ## 3. 弱紧性取极限：弱解的存在性
 
 **定理 6.6（线性抛物型方程弱解的存在性）**：在 §6.1 假设下，初边值问题存在弱解（结合定理 6.2 即存在唯一弱解）。
 
-**证明**：分三步完成——抽弱收敛子列、验证弱方程、验证初值条件。
+**证明**：按路线图分三步完成——抽弱收敛子列并核对时间导数、验证弱方程、验证初值。
 
-1. **提取弱收敛子列**：由能量估计（定理 6.5），$\{\overline{u}_m\}$ 在可分 Hilbert 空间 $L^2(0, T; H_0^1(\Omega))$ 中有界，$\{\overline{u}_m'\}$ 在可分 Hilbert 空间 $L^2(0, T; H^{-1}(\Omega))$ 中有界。由 Hilbert 空间的弱序列紧性（§4.8 定理 4.27），存在子列（仍记为 $\overline{u}_m$）以及 $\overline{u} \in L^2(0, T; H_0^1(\Omega))$、$\overline{w} \in L^2(0, T; H^{-1}(\Omega))$，使得
-   $$\overline{u}_m \rightharpoonup \overline{u} \quad (\text{于 } L^2(0, T; H_0^1)), \qquad \overline{u}_m' \rightharpoonup \overline{w} \quad (\text{于 } L^2(0, T; H^{-1})).$$
-   核对 $\overline{w} = \overline{u}'$：对任意 $\phi \in C_c^\infty(0, T)$ 与 $v \in H_0^1(\Omega)$，映射 $\overline{z} \mapsto \int_0^T \phi'(t)(\overline{z}(t), v)_{L^2}\,dt$ 是 $L^2(0, T; H_0^1)$ 上的连续线性泛函，而 $\overline{\psi} \mapsto \int_0^T \phi(t)\langle\overline{\psi}(t), v\rangle\,dt$ 是 $L^2(0, T; H^{-1})$ 上的连续线性泛函。在等式 $\int_0^T \phi'(t)(\overline{u}_m(t), v)_{L^2}\,dt = -\int_0^T \phi(t)\langle\overline{u}_m'(t), v\rangle\,dt$ 中令 $m \to \infty$，按弱收敛定义立得 $\int_0^T \phi'(\overline{u}, v)_{L^2}\,dt = -\int_0^T \phi\langle\overline{w}, v\rangle\,dt$，故 $\overline{w} = \overline{u}'$。由时间连续性引理（引理 6.1），修改零测集后 $\overline{u} \in C([0, T]; L^2(\Omega))$。
+**第一步：提取弱收敛子列并核对 $\overline{w} = \overline{u}'$。**
+由能量估计（定理 6.5），$\{\overline{u}_m\}$ 在可分 Hilbert 空间 $L^2(0, T; H_0^1(\Omega))$ 中有界，$\{\overline{u}_m'\}$ 在 $L^2(0, T; H^{-1}(\Omega))$ 中有界。由 Hilbert 空间的弱序列紧性（§4.8 定理 4.27），存在子列（仍记为 $\overline{u}_m$）以及 $\overline{u} \in L^2(0, T; H_0^1(\Omega))$、$\overline{w} \in L^2(0, T; H^{-1}(\Omega))$，使得
+$$\overline{u}_m \rightharpoonup \overline{u} \quad (\text{于 } L^2(0, T; H_0^1)), \qquad \overline{u}_m' \rightharpoonup \overline{w} \quad (\text{于 } L^2(0, T; H^{-1})).$$
 
-2. **验证弱方程**：固定正整数 $N$，取有限基测试函数 $\overline{v}(t) = \sum_{k=1}^N d^k(t)w_k$，其中 $d^k \in C^1[0, T]$。对一切 $m \ge N$，将第 $k$ 条投影方程乘以 $d^k(t)$ 求和并在 $[0, T]$ 上积分，得
-   $$\int_0^T \Bigl(\langle\overline{u}_m'(t), \overline{v}(t)\rangle + B[\overline{u}_m(t), \overline{v}(t); t]\Bigr)\,dt = \int_0^T (\overline{f}(t), \overline{v}(t))\,dt.$$
-   对固定的 $\overline{v}$：$\overline{\psi} \mapsto \int_0^T \langle\overline{\psi}(t), \overline{v}(t)\rangle\,dt$ 是 $L^2(0, T; H^{-1})$ 上的连续线性泛函，$\overline{z} \mapsto \int_0^T B[\overline{z}(t), \overline{v}(t); t]\,dt$ 是 $L^2(0, T; H_0^1)$ 上的连续线性泛函（由双线性型的有界性引理 6.3(1)）。因此沿子列令 $m \to \infty$，按弱收敛定义直接过极限得
-   $$\int_0^T \Bigl(\langle\overline{u}'(t), \overline{v}(t)\rangle + B[\overline{u}(t), \overline{v}(t); t]\Bigr)\,dt = \int_0^T (\overline{f}(t), \overline{v}(t))\,dt.$$
-   同命题 6.4 的稠密性论证，上式对一切 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$ 成立。特别地，取 $\overline{v}(t) = \phi(t)v$（$\phi \in C_c^\infty(0, T),\ v \in H_0^1$）得 $\int_0^T \phi(t)\bigl[\langle\overline{u}'(t), v\rangle + B[\overline{u}(t), v; t] - (\overline{f}(t), v)\bigr]\,dt = 0$，由一维 $L^1_{\mathrm{loc}}$ 变分法基本引理（§4.8 引理 4.25 推广），立得 $\langle\overline{u}'(t), v\rangle + B[\overline{u}(t), v; t] = (\overline{f}(t), v)$ 对几乎处处的 $t \in [0, T]$ 成立。
+核对 $\overline{w}$ 确为 $\overline{u}$ 的时间弱导数：对任意 $\phi \in C_c^\infty(0, T)$ 与 $v \in H_0^1(\Omega)$，在等式 $\int_0^T \phi'(t)(\overline{u}_m(t), v)_{L^2}\,dt = -\int_0^T \phi(t)\langle\overline{u}_m'(t), v\rangle\,dt$ 中，两端分别是 $L^2(0, T; H_0^1)$ 与 $L^2(0, T; H^{-1})$ 上的连续线性泛函；令 $m \to \infty$ 即得 $\int_0^T \phi'(\overline{u}, v)_{L^2}\,dt = -\int_0^T \phi\langle\overline{w}, v\rangle\,dt$，故 $\overline{w} = \overline{u}'$。由时间连续性引理（引理 6.1），修改零测集后 $\overline{u} \in C([0, T]; L^2(\Omega))$。
 
-3. **验证初值 $\overline{u}(0) = g$（时间分部积分过极限）**：上面只用了 $\overline{v}$ 的内部测试，还需核对 $t = 0$ 处的取值。对每个固定的基元 $w_k$（$k \ge 1$），取最简单的线性衰减测试函数 $\overline{v}(t) := \bigl(1 - \frac{t}{T}\bigr)w_k$（满足 $\overline{v}(0) = w_k$、$\overline{v}(T) = 0$、$\overline{v}'(t) = -\frac{1}{T}w_k$）。把能量求导公式（引理 6.1(2)）分别套到 $\overline{u} + \overline{v}$ 与 $\overline{u} - \overline{v}$ 上相减（极化恒等式），立得时间分部积分公式
-   $$\int_0^T \langle\overline{u}'(t), \overline{v}(t)\rangle\,dt = \underbrace{(\overline{u}(T), \overline{v}(T))}_{= 0} - (\overline{u}(0), w_k) - \int_0^T (\overline{u}(t), \overline{v}'(t))\,dt.$$
-   分别代入极限弱方程与 Galerkin 方程（$m \ge k$）：
-   $$\begin{aligned}
-   \int_0^T \Bigl(-(\overline{u}(t), \overline{v}'(t)) + B[\overline{u}(t), \overline{v}(t); t]\Bigr)\,dt &= \int_0^T (\overline{f}(t), \overline{v}(t))\,dt + (\overline{u}(0), w_k), \\
-   \int_0^T \Bigl(-(\overline{u}_m(t), \overline{v}'(t)) + B[\overline{u}_m(t), \overline{v}(t); t]\Bigr)\,dt &= \int_0^T (\overline{f}(t), \overline{v}(t))\,dt + (\overline{u}_m(0), w_k).
-   \end{aligned}$$
-   在第二式中令 $m \to \infty$：因 $\overline{v}' \in C([0, T]; H_0^1)$，左端两项都是 $L^2(0, T; H_0^1)$ 上的连续线性泛函，由弱收敛 $\overline{u}_m \rightharpoonup \overline{u}$ 收敛到第一式左端；右端因正交投影 $\overline{u}_m(0) = \pi_{\Omega_m}g \to g$ 于 $L^2(\Omega)$ 而收敛到 $\int_0^T(\overline{f}, \overline{v})\,dt + (g, w_k)$。两式相减得 $(\overline{u}(0) - g, w_k) = 0$。因 $\{w_k\}_{k=1}^\infty$ 是 $L^2(\Omega)$ 的标准正交基，由 $\|\overline{u}(0) - g\|_{L^2}^2 = \sum_{k=1}^\infty (\overline{u}(0) - g, w_k)^2 = 0$ 立得 $\overline{u}(0) = g$。$\square$
+**第二步：验证极限 $\overline{u}$ 满足弱方程。**
+固定正整数 $N$，取有限基测试函数 $\overline{v}(t) = \sum_{k=1}^N d^k(t)w_k$（$d^k \in C^1[0, T]$）。对一切 $m \ge N$，将第 $k$ 条投影方程乘以 $d^k(t)$ 求和并在 $[0, T]$ 上积分，得
+$$\int_0^T \Bigl(\langle\overline{u}_m'(t), \overline{v}(t)\rangle + B[\overline{u}_m(t), \overline{v}(t); t]\Bigr)\,dt = \int_0^T (\overline{f}(t), \overline{v}(t))\,dt.$$
+固定 $\overline{v}$ 时，左端两项分别是 $L^2(0, T; H^{-1})$ 与 $L^2(0, T; H_0^1)$ 上的连续线性泛函（后者由双线性型的有界性（引理 6.3(1)）保证），因此令 $m \to \infty$ 直接过弱极限得
+$$\int_0^T \Bigl(\langle\overline{u}'(t), \overline{v}(t)\rangle + B[\overline{u}(t), \overline{v}(t); t]\Bigr)\,dt = \int_0^T (\overline{f}(t), \overline{v}(t))\,dt.$$
+同命题 6.4 的稠密性论证，上式推广至一切 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$。特别地，取 $\overline{v}(t) = \phi(t)v$（$\phi \in C_c^\infty(0, T),\ v \in H_0^1$）并由一维 $L^1_{\mathrm{loc}}$ 变分法基本引理（§4.8 引理 4.25 推广），立得 $\langle\overline{u}'(t), v\rangle + B[\overline{u}(t), v; t] = (\overline{f}(t), v)$ 对几乎处处的 $t \in [0, T]$ 成立。
+
+**第三步：验证初值 $\overline{u}(0) = g$。**
+上面验证弱方程时只用到了内部测试，还看不出端点 $t = 0$ 的取值。为了让边界值 $\overline{u}(0)$ 显露出来，对每个基元 $w_k$（$k \ge 1$），取在 $t = 0$ 处等于 $w_k$、在 $t = T$ 处为零的最简线性测试函数 $\overline{v}(t) := \bigl(1 - \frac{t}{T}\bigr)w_k$（故 $\overline{v}'(t) = -\frac{1}{T}w_k$）。把能量求导公式（引理 6.1(2)）套到 $\overline{u} + \overline{v}$ 与 $\overline{u} - \overline{v}$ 相减，得时间分部积分：
+$$\int_0^T \langle\overline{u}'(t), \overline{v}(t)\rangle\,dt = \underbrace{(\overline{u}(T), \overline{v}(T))}_{= 0} - (\overline{u}(0), w_k) - \int_0^T (\overline{u}(t), \overline{v}'(t))\,dt.$$
+分别代入极限弱方程与 Galerkin 方程（$m \ge k$）：
+$$\begin{aligned}
+\int_0^T \Bigl(-(\overline{u}(t), \overline{v}'(t)) + B[\overline{u}(t), \overline{v}(t); t]\Bigr)\,dt &= \int_0^T (\overline{f}(t), \overline{v}(t))\,dt + (\overline{u}(0), w_k), \\
+\int_0^T \Bigl(-(\overline{u}_m(t), \overline{v}'(t)) + B[\overline{u}_m(t), \overline{v}(t); t]\Bigr)\,dt &= \int_0^T (\overline{f}(t), \overline{v}(t))\,dt + (\overline{u}_m(0), w_k).
+\end{aligned}$$
+在第二式中令 $m \to \infty$：左端由弱收敛 $\overline{u}_m \rightharpoonup \overline{u}$ 收敛到第一式左端；右端由正交投影 $\overline{u}_m(0) = \pi_{\Omega_m}g \to g$ 于 $L^2(\Omega)$ 收敛到 $\int_0^T(\overline{f}, \overline{v})\,dt + (g, w_k)$。两式相减得 $(\overline{u}(0) - g, w_k) = 0$（$\forall k \ge 1$）。因 $\{w_k\}$ 是 $L^2(\Omega)$ 的标准正交基，立得 $\overline{u}(0) = g$。$\square$
 
 ### 配套习题（HW8 题 3）：Galerkin 逼近的定量收敛速率
+
+**与 §6.4 理论的精确联系**：本题取区间 $(0, 1)$ 上的算子 $Lu = -u_{xx} - 2\cos(\pi x)u$（对应的双线性型为 $B[u, v] = \int_0^1 (u_x v_x - 2\cos(\pi x)uv)\,dx$）与 $-\partial_{xx}$ 的正弦特征基 $\{\sin(k\pi x)\}$（即前置工具 4 的一维原型），完整演练 §6.4 的 Galerkin 投影 ODE 组（这里矩阵 $B$ 是三对角矩阵，只耦合最近邻模态 $d_{k\pm 1}$）、$u_m$ 的一致 $L^2_t H_0^1$ 能量估计（定理 6.5 前两步），并进一步利用显式高频残差把 §6.4 的弱收敛推进到定量的二阶收敛率 $O\bigl(\frac{1}{m(m + 1)}\bigr)$。
 
 **题目**：设 $u$ 是初边值问题（可假设 $u$ 光滑）
 $$\begin{cases}
@@ -359,13 +475,17 @@ $$\|z(t)\|^2 \le e^{4T}\int_0^T \frac{|d_m(s)|^2}{4\pi^2(m + 1)^2}\,ds \le \frac
 
 # 6.5 半线性抛物方程的存在性：Banach 不动点法
 
+## 整体思路：把线性求解器封装成黑盒，短时压缩 + 逐段拼接
+
 现在考虑带非线性反应项的半线性抛物型初边值问题：
 $$\begin{cases}
 u_t + Lu = f(u), & (t, x) \in \Omega_T, \\
 u(t, x) = 0, & t \in (0, T],\ x \in \partial\Omega, \\
 u(0, x) = g(x) \in L^2(\Omega), & x \in \Omega,
 \end{cases}$$
-其中 $Lu := -\sum_{i, j=1}^d (a_{ij}(x) u_{x_i})_{x_j}$ 是一致椭圆算子（$a_{ij} = a_{ji} \in L^\infty(\Omega)$，椭圆常数 $\theta > 0$），且 $f: \mathbb{R} \to \mathbb{R}$ 是全局 **Lipschitz 连续函数**（常数记为 $L_f$，即 $|f(z_1) - f(z_2)| \le L_f |z_1 - z_2|$；记号上区分于微分算子 $L$）。
+其中 $Lu := -\sum_{i, j=1}^d (a_{ij}(x) u_{x_i})_{x_j}$ 是一致椭圆算子（$a_{ij} = a_{ji} \in L^\infty(\Omega)$，椭圆常数 $\theta > 0$），且 $f: \mathbb{R} \to \mathbb{R}$ 是全局 Lipschitz 连续函数（常数记为 $L_f$，即 $|f(z_1) - f(z_2)| \le L_f |z_1 - z_2|$；记号上区分于微分算子 $L$）。
+
+为什么不必再对非线性方程重做一遍 Galerkin 逼近？因为 §6.3–6.4 已经把**线性方程 $w_t + Lw = h$ 封装成了一个“输入源项 $h$、输出唯一弱解 $w$”的干净黑盒**！只需把任意函数 $u$ 喂进右端 $f(u)$，调用线性黑盒算出 $w = A[u]$，问题就等价于找 $A$ 的不动点 $u = A[u]$。当时间步长 $T_1$ 足够短时，$A$ 严格压缩，套 Banach 不动点定理得 $[0, T_1]$ 上的唯一解；又因步长 $T_1$ 与初值无关，一段段往后拼即可覆盖任意 $[0, T]$。
 
 ## 1. 工具：Banach 不动点定理与 ODE 模板
 
@@ -380,8 +500,8 @@ $$d(u_n, u_{n+m}) \le \sum_{k=n}^{n+m-1} d(u_{k+1}, u_k) \le \frac{\gamma^n}{1 -
 **经典模板（ODE 的 Picard–Lindelöf 局部转全局策略）**：考察 $\dot{x}(t) = f(t, x(t)),\ x(0) = a$（$f$ 连续且关于 $x$ 全局 Lipschitz，常数为 $L_f$）。取 Banach 空间 $C[0, T]$ 的非空闭子集 $X := \{x \in C[0, T] : x(0) = a\}$（配最大范数），定义积分算子（修正原讲义遗漏初值 $+a$ 的笔误）：
 $$A[x](t) := a + \int_0^t f\bigl(s, x(s)\bigr)\,ds.$$
 显然 $A$ 将 $X$ 映入 $X$，且对任意 $t \in [0, T]$：
-$$|A[x](t) - A[\widetilde{x}](t)| \le \int_0^T |f(s, x(s)) - f(s, \widetilde{x}(s))|\,ds \le L_f T \|x - \widetilde{x}\|_X \implies \|A[x] - A[\widetilde{x}]\|_X \le L_f T \|x - \widetilde{x}\|_X.$$
-只要取步长 $T_1 < 1/L_f$，由 Banach 不动点定理（定理 6.7）立得 $[0, T_1]$ 上的唯一解。关键在于**步长 $T_1$ 只依赖 Lipschitz 常数 $L_f$，与初值 $a$ 无关**——因此以 $x(T_1)$ 为新初值，用同样步长依次延拓到 $[T_1, 2T_1], [2T_1, 3T_1], \dots$，便得到全时间 $[0, \infty)$ 上的全局解。
+$$|A[x](t) - A[\widetilde{x}](t)| \le \int_0^T |f(s, x(s)) - f(s, \widetilde{x}(s))|\,ds \le L_f T \|x - \widetilde{x}\|_X,$$
+故 $\|A[x] - A[\widetilde{x}]\|_X \le L_f T \|x - \widetilde{x}\|_X$。取步长 $T_1 < 1/L_f$，由 Banach 不动点定理（定理 6.7）立得 $[0, T_1]$ 上的唯一解。因步长 $T_1$ 只依赖 $L_f$ 而与初值 $a$ 无关，以 $x(T_1)$ 为新初值依次延拓到 $[T_1, 2T_1], [2T_1, 3T_1], \dots$ 即得全局解。
 
 ## 2. 半线性抛物方程的全局弱解存在唯一性
 
@@ -391,26 +511,33 @@ $$|A[x](t) - A[\widetilde{x}](t)| \le \int_0^T |f(s, x(s)) - f(s, \widetilde{x}(
 
 **证明**：取 Banach 空间 $X := C([0, T_1]; L^2(\Omega))$（配最大范数 $\|v\|_X := \max_{0\le t\le T_1}\|v(t)\|_{L^2(\Omega)}$，其中短时间步长 $T_1 > 0$ 待定）。分三步完成：
 
-1. **构造求解映射 $A: X \to X$（验证良定性）**：任取 $\overline{u} \in X$，令 $h(t, x) := f(u(t, x))$。由 $f$ 的 Lipschitz 连续性有 $|f(z)| \le |f(0)| + L_f|z|$，平方得 $|f(z)|^2 \le 2|f(0)|^2 + 2L_f^2 z^2 =: C_0(1 + z^2)$，从而
-   $$\int_0^{T_1}\int_\Omega |h(t, x)|^2\,dx\,dt \le C_0\int_0^{T_1}\int_\Omega \bigl(1 + |u(t, x)|^2\bigr)\,dx\,dt \le C_0 T_1\bigl(|\Omega| + \|\overline{u}\|_X^2\bigr) < \infty,$$
-   即 $h \in L^2(\Omega_{T_1})$。于是调用已建立的线性抛物存在唯一性理论（定理 6.2 与定理 6.6），线性问题
-   $$w_t + Lw = f(u) \quad (\text{于 }\Omega_{T_1}), \qquad w|_{\partial\Omega} = 0, \qquad w(0) = g$$
-   存在唯一弱解 $\overline{w} \in L^2(0, T_1; H_0^1(\Omega))$ 且 $\overline{w}' \in L^2(0, T_1; H^{-1}(\Omega))$；由时间连续性引理（引理 6.1）自动有 $\overline{w} \in C([0, T_1]; L^2(\Omega)) = X$。定义 $A[\overline{u}] := \overline{w}$，即得良定映射 $A: X \to X$。
+**第一步：构造求解映射 $A: X \to X$（验证良定性）。**
+任取 $\overline{u} \in X$，令 $h(t, x) := f(u(t, x))$。由 $f$ 的 Lipschitz 连续性有 $|f(z)| \le |f(0)| + L_f|z|$，平方得 $|f(z)|^2 \le 2|f(0)|^2 + 2L_f^2 z^2 =: C_0(1 + z^2)$，从而
+$$\int_0^{T_1}\int_\Omega |h(t, x)|^2\,dx\,dt \le C_0 T_1\bigl(|\Omega| + \|\overline{u}\|_X^2\bigr) < \infty,$$
+即 $h \in L^2(\Omega_{T_1})$。调用线性抛物存在唯一性理论（定理 6.2 与定理 6.6），线性问题
+$$w_t + Lw = f(u) \quad (\text{于 }\Omega_{T_1}), \qquad w|_{\partial\Omega} = 0, \qquad w(0) = g$$
+存在唯一弱解 $\overline{w} \in L^2(0, T_1; H_0^1(\Omega))$ 且 $\overline{w}' \in L^2(0, T_1; H^{-1}(\Omega))$；由时间连续性引理（引理 6.1）自动有 $\overline{w} \in C([0, T_1]; L^2(\Omega)) = X$。定义 $A[\overline{u}] := \overline{w}$，即得良定映射 $A: X \to X$。
 
-2. **证明 $T_1$ 充分小时 $A$ 严格压缩**：对任意 $\overline{u}, \widetilde{u} \in X$，记 $\overline{w}_1 = A[\overline{u}]$、$\overline{w}_2 = A[\widetilde{u}]$ 及差函数 $z := \overline{w}_1 - \overline{w}_2$（满足 $z(0) = 0$）。两弱方程相减，在时间积分弱方程（命题 6.4）中对任意 $t \in [0, T_1]$ 取测试函数 $\overline{v}(s) = \mathbf{1}_{[0, t]}(s)z(s)$，依次套用 $L^2$ 能量求导公式（引理 6.1(2)）、一致椭圆性 $B[z, z] \ge \theta\|\nabla z\|_{L^2}^2 \ge 0$ 与 $f$ 的 Lipschitz 性质：
-   $$\frac{1}{2}\|z(t)\|_{L^2}^2 \le \frac{1}{2}\|z(t)\|_{L^2}^2 + \theta\int_0^t \|\nabla z(s)\|_{L^2}^2\,ds \le \int_0^t \bigl(f(\overline{u}(s)) - f(\widetilde{u}(s)), z(s)\bigr)\,ds \le L_f\int_0^t \|\overline{u}(s) - \widetilde{u}(s)\|_{L^2}\|z(s)\|_{L^2}\,ds.$$
-   直接用最大范数控住右端被积函数，得
-   $$\frac{1}{2}\|z(t)\|_{L^2}^2 \le L_f T_1\,\|\overline{u} - \widetilde{u}\|_X\|z\|_X, \qquad \forall t \in [0, T_1].$$
-   对左端关于 $t \in [0, T_1]$ 取最大值并约去 $\|z\|_X$（若 $\|z\|_X = 0$ 则平凡成立），立刻得到与 ODE 模板完全平行的压缩估计：
-   $$\|A[\overline{u}] - A[\widetilde{u}]\|_X = \|z\|_X \le 2 L_f T_1\,\|\overline{u} - \widetilde{u}\|_X.$$
-   因此只需选取固定步长 $T_1 < \dfrac{1}{2 L_f}$（例如取 $T_1 = \dfrac{1}{4 L_f}$，压缩因子 $\gamma = \frac{1}{2} < 1$；修正原讲义绕路使用 Poincaré 不等式还把 $T_1$ 写反为 $\frac{L}{8\varepsilon}$ 的问题）。由 Banach 不动点定理（定理 6.7），存在唯一不动点 $\overline{u} = A[\overline{u}]$，即 $[0, T_1]$ 上的弱解。
-   *(注：因为在 $X = C([0, T_1]; L^2(\Omega))$ 中工作，直接丢去非负的 $\theta\int_0^t\|\nabla z\|_{L^2}^2\,ds$ 最干净且不依赖 Poincaré 常数；只有当需要把梯度项也纳入更强空间范数（如 Evans §9.2.1）时，才保留 $\theta\int_0^t\|\nabla z\|_{L^2}^2\,ds$ 并用 Cauchy–Young 与 Poincaré 不等式吸收。)*
+**第二步：证明 $T_1$ 充分小时 $A$ 严格压缩。**
+对任意 $\overline{u}, \widetilde{u} \in X$，记 $\overline{w}_1 = A[\overline{u}]$、$\overline{w}_2 = A[\widetilde{u}]$ 及差函数 $z := \overline{w}_1 - \overline{w}_2$（满足 $z(0) = 0$）。两弱方程相减，在时间积分弱方程（命题 6.4）中对任意 $t \in [0, T_1]$ 取测试函数 $\overline{v}(s) = \mathbf{1}_{[0, t]}(s)z(s)$，依次套用 $L^2$ 能量求导公式（引理 6.1(2)）、一致椭圆性 $B[z, z] \ge \theta\|\nabla z\|_{L^2}^2 \ge 0$ 与 $f$ 的 Lipschitz 性质：
+$$\begin{aligned}
+\frac{1}{2}\|z(t)\|_{L^2}^2
+&\le \frac{1}{2}\|z(t)\|_{L^2}^2 + \theta\int_0^t \|\nabla z(s)\|_{L^2}^2\,ds \\
+&\le \int_0^t \bigl(f(\overline{u}(s)) - f(\widetilde{u}(s)), z(s)\bigr)\,ds \\
+&\le L_f\int_0^t \|\overline{u}(s) - \widetilde{u}(s)\|_{L^2}\|z(s)\|_{L^2}\,ds \le L_f T_1\,\|\overline{u} - \widetilde{u}\|_X\|z\|_X.
+\end{aligned}$$
+对左端关于 $t \in [0, T_1]$ 取最大值并约去 $\|z\|_X$（若 $\|z\|_X = 0$ 则平凡成立），立刻得到与 ODE 模板完全平行的压缩估计：
+$$\|A[\overline{u}] - A[\widetilde{u}]\|_X = \|z\|_X \le 2 L_f T_1\,\|\overline{u} - \widetilde{u}\|_X.$$
+因此只需取固定步长 $T_1 < \dfrac{1}{2 L_f}$（例如 $T_1 = \dfrac{1}{4 L_f}$，压缩因子 $\gamma = \frac{1}{2} < 1$；修正原讲义绕路使用 Poincaré 不等式还把 $T_1$ 写反为 $\frac{L}{8\varepsilon}$ 的问题）。由 Banach 不动点定理（定理 6.7），存在唯一不动点 $\overline{u} = A[\overline{u}]$，即 $[0, T_1]$ 上的弱解。
 
-3. **迭代延拓至全局与全局唯一性**：因 $\overline{u} \in C([0, T_1]; L^2(\Omega))$，在终点处天然有 $\overline{u}(T_1) \in L^2(\Omega)$；又步长 $T_1 = \frac{1}{4 L_f}$ 只依赖 $L_f$ 而与初值无关，故以 $\overline{u}(T_1)$ 为新初值重复第 1–2 步，立即把解延拓到 $[T_1, 2T_1]$、$[2T_1, 3T_1]$……有限步即覆盖任意给定的 $[0, T]$。*(注：若问题像 Evans §9.2.1 那样额外要求初值属于 $H_0^1(\Omega)$，由 $\overline{u} \in L^2(0, T_1; H_0^1)$ 必存在 $t_0 \in [T_1/2, T_1]$ 使 $\overline{u}(t_0) \in H_0^1(\Omega)$，改从 $t_0$ 延拓到 $[t_0, t_0 + T_1]$ 同样以固定步长覆盖全域。)*
+**第三步：固定步长迭代延拓至全局与全局唯一性。**
+因 $\overline{u} \in C([0, T_1]; L^2(\Omega))$，终点处天然有 $\overline{u}(T_1) \in L^2(\Omega)$；又步长 $T_1 = \frac{1}{4 L_f}$ 只依赖 $L_f$ 而与初值无关，故以 $\overline{u}(T_1)$ 为新初值重复前两步，依次延拓到 $[T_1, 2T_1]$、$[2T_1, 3T_1]$……有限步即覆盖任意给定的 $[0, T]$。
 
-   最后证全局唯一性：若 $\overline{u}, \widetilde{u}$ 是 $[0, T]$ 上任意两个弱解，则 $z := \overline{u} - \widetilde{u}$ 满足第 2 步刚导出的积分不等式 $\|z(t)\|_{L^2}^2 \le 2 L_f\int_0^t \|z(s)\|_{L^2}^2\,ds$（$\forall t \in [0, T]$），由 Gronwall 不等式（同定理 6.2，令 $E(t) = \int_0^t\|z(s)\|_{L^2}^2\,ds$）立得 $\overline{u} \equiv \widetilde{u}$ 于 $[0, T]$。$\square$
+最后证全局唯一性：若 $\overline{u}, \widetilde{u}$ 是 $[0, T]$ 上任意两个弱解，则 $z := \overline{u} - \widetilde{u}$ 满足第二步刚导出的积分不等式 $\|z(t)\|_{L^2}^2 \le 2 L_f\int_0^t \|z(s)\|_{L^2}^2\,ds$（$\forall t \in [0, T]$），由 Gronwall 不等式（同定理 6.2）立得 $\overline{u} \equiv \widetilde{u}$ 于 $[0, T]$。$\square$
 
 ### 配套习题（HW8 题 2）：周期强迫半线性热方程的周期解
+
+**与 §6.5 理论的精确联系**：本题是半线性抛物方程 $u_t - u_{xx} = f(t, u)$（$f(t, u) = \sin u + \cos(2\pi t)$ 关于 $u$ 全局 Lipschitz，常数 $L_f = 1$）。与定理 6.8 在短时间步长上对曲线空间 $C([0, T_1]; L^2)$ 套用 Banach 不动点定理不同，本题中区间的扩散耗散率 $\pi^2$ 严格压过非线性 Lipschitz 常数 $1$，从而能量法直接给出任意时刻的指数压缩——因此可以直接把 Banach 不动点定理（定理 6.7）用在“走过一个周期的返回映射 $g \mapsto u_g(1, \cdot)$”上，一步构造出全局唯一的时间 $1$-周期解。
 
 **题目**：考虑带时间周期源项的半线性热方程（空间区域 $(0, 1)$，记 $\|\cdot\| := \|\cdot\|_{L^2(0, 1)}$）：
 $$\begin{cases}
