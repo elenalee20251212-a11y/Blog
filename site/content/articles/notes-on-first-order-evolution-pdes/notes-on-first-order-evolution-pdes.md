@@ -206,7 +206,7 @@ $$\frac{1}{2}\frac{d}{dt}\int_\Omega u^2\,dx + \int_\Omega |\nabla u|^2\,dx = 0 
 
 1. **新问题 1（一般算子 $L$ 取代 $-\Delta$）$\longrightarrow$ 引理 6.3**：在热方程里，$\int_\Omega (-\Delta u)u\,dx = \int_\Omega |\nabla u|^2\,dx$ 永远非负；换成一般算子 $Lu = -\operatorname{div}(A\nabla u) + b\cdot\nabla u + cu$ 后，分部积分一次得到的是对角能量 $B[u, u; t] = \int_\Omega \bigl((A\nabla u)\cdot\nabla u + (b\cdot\nabla u)u + c u^2\bigr)\,dx$。它的扩散主部 $(A\nabla u)\cdot\nabla u \ge \theta|\nabla u|^2$ 依然像热方程一样耗散能量，但低阶项 $b\cdot\nabla u + cu$ 可能是负的，会往系统里注入能量！
 
-   **引理 6.3(2)（Gårding 不等式）**证明：低阶项最多只把能量往下拉 $-\gamma\|u\|_{L^2}^2$，即 $B[u, u; t] \ge \beta\|u\|_{H_0^1}^2 - \gamma\|u\|_{L^2}^2$。于是即便能量不再单调递减，增长速率也至多是指数级 $\frac{d}{dt}\|u(t)\|_{L^2}^2 \le 2\gamma\|u(t)\|_{L^2}^2$——初值为零时，由 Gronwall 不等式它依然只能恒为零！*(同时，引理 6.3(1) 给出上界 $|B[u, v; t]| \le M\|u\|_{H_0^1}\|v\|_{H_0^1}$，用于下面命题 6.4 的连续泛函逼近，以及 §6.4 控住 $\overline{u}_m'$。)*
+   **引理 6.3(2)（Gårding 不等式）** 证明：低阶项最多只把能量往下拉 $-\gamma\|u\|_{L^2}^2$，即 $B[u, u; t] \ge \beta\|u\|_{H_0^1}^2 - \gamma\|u\|_{L^2}^2$。于是即便能量不再单调递减，增长速率也至多是指数级 $\frac{d}{dt}\|u(t)\|_{L^2}^2 \le 2\gamma\|u(t)\|_{L^2}^2$——初值为零时，由 Gronwall 不等式它依然只能恒为零！*(同时，引理 6.3(1) 给出上界 $|B[u, v; t]| \le M\|u\|_{H_0^1}\|v\|_{H_0^1}$，用于下面命题 6.4 的连续泛函逼近，以及 §6.4 控住 $\overline{u}_m'$。)*
 
 2. **新问题 2（弱解不能逐点代入随时间变化的 $\overline{u}(t)$）$\longrightarrow$ 命题 6.4**：上面的能量法需要把测试函数取成解本身 $v = \overline{u}(t)$，再对时间从 $0$ 积到 $t$。但弱解定义（定义 6.2）只保证“对每个**不随时间变化**的固定 $v \in H_0^1(\Omega)$，等式在 $[0, T]$ 除一个依赖 $v$ 的零测集外成立”；当 $t$ 变化时 $\overline{u}(t)$ 取遍不可数多个函数，不能直接逐点代入。**命题 6.4** 借助可数正交基与引理 6.3(1) 的有界性，把弱方程升级为对**一切随时间变化的测试函数 $\overline{v} \in L^2(0, T; H_0^1(\Omega))$** 成立的时间积分等式。
 
