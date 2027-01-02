@@ -3,7 +3,6 @@ title: notes-on-extremal-set-theory-1
 date: 2026-12-31
 category: miscellaneous/inbox/unclassified
 ---
-
 # 极值集合论（一）：相交集合族、代数方法与圈法平均
 
 > **预设读者基础**：对基础线性代数（向量空间维数、矩阵秩、实对称矩阵的正交对角化以及有限域 $\mathbb{F}_2$ 上的基本运算）和初等计数（组合数、双计数、离散期望）有一定了解；尚未系统学过极值集合论。
@@ -74,6 +73,14 @@ $$
 
 只要能说明 $M^{\mathsf T} M$ 在某个域上满秩（或者秩接近 $m$），就能直接把 $|\mathcal{F}| = m$ 压到 $n$ 以内。
 
+> 可以这么看待 $M$ . 假设 $n$ 元集为 $X$ , 我们有两个线性空间 $k[{X}]$ 和 $k[\mathcal{F}]$ , 分别是以 $X$ 元素为基, 和以 $\mathcal{F}$ 中子集为基生成的线性空间. 因为取定了一组基 $X$ , 对偶空间 $(k[{X}])^*$ 和 $k[{X}]$ ( 类似的, $(k[\mathcal{F}])^*$ 和 $k[\mathcal{F}]$ ) 有典范的同构 $f\mapsto \sum f(x)x$ . 
+> 
+> 一个自然的想法是将 $\mathcal{F}$ 中元素看成其示性函数, 从而这给出一个 $k[\mathcal{F}]\to (k[{X}])^*$ 的线性映射 ( $k[{X}]$ 对偶空间自然同构于 $k^X$ ) , 它的image是 $\mathcal{F}$-子集示性函数生成的子空间 ( 一般来说它不是单射, 譬如说 $m>n$ 时一定不是 ). 反过来, 我们也有对偶的线性映射, 它把 $x$ 看作 $\mathcal{F}$ 上 "包含 $x$" 的示性函数 $A\mapsto [x\in A]$ , 这给出一个 $k[{X}]\to (k[\mathcal{F}])^*$ 线性映射.
+> 
+> 现在 $M$ 每一列都对应一个 $\mathcal{F}$-子集的示性函数, 且 $M^{\mathsf{T}}$ 每一列对应一个 "包含 $x$" 的示性函数. 在上述 $k[{X}]$ 和对偶空间的自然同构下,  $M$ 就是将 $f\in k[\mathcal{F}]$ 看作 $(k[{X}])^*$ 中函数给出的线性映射; 反之, 将 $k[\mathcal{F}]$ 与 $(k[\mathcal{F}])^*$ 视同, $M^{\mathsf{T}}$ 就是将 $v\in k[{X}]$ 看作 $(k[\mathcal{F}])^*$ 中函数给出的线性映射.
+
+> 注: 在 $\mathbb{Q}$ 上 $M$ 带有完整的信息, 而模 $p$ 则会损失一些信息 , 如果一些 $v_i$ 在模 $p$ 下线性无关, 则它们本身线性无关, 因此特征 $0$ 下 $M^{\mathsf{T}}M$ 最容易满秩. 具体来说, 模 $p$ 线性无关意味着 $p|\sum c_i v_i$ 则 $p|c_i$ , 因此如果 $\sum c_i v_i=0$ , 则每个 $c_i$ 被任意高次的 $p^n$ 整除, 从而等于 $0$ . 
+
 ### 1.2 Oddtown 与 Even-Odd Town
 
 **定理 1.1（Oddtown / Odd-Even Town）**：设 $\mathcal{F} \subseteq 2^{[n]}$ 满足：
@@ -122,7 +129,7 @@ $$
 m - [m\text{ 为奇数}] \le n - 1.
 $$
 
-若 $n$ 为偶数，则 $n - 1$ 为奇数：$m$ 为偶数时只能 $m \le n - 2$；$m$ 为奇数时 $m - 1 \le n - 1$ 得 $m \le n$，但 $m$ 奇而 $n$ 偶，故只能 $m \le n - 1$。若 $n$ 为奇数，则 $m \le n$。$\square$
+若 $n$ 为偶数, 分类讨论一下 $m$ 奇偶性得 $m \le n-1$ ; 类似的若 $n$ 为奇数，则 $m \le n$。$\square$
 
 ### 1.3 Even Town：各向同性子空间
 
@@ -140,13 +147,8 @@ $$
 
 由条件 $v_A \cdot v_B = 0$ 及双线性性，对一切 $u, v \in S$ 均有 $u \cdot v = 0$，即 $S$ 是**各向同性子空间（isotropic subspace）**：$S \subseteq S^\perp := \{x \in \mathbb{F}_2^n : x \cdot v = 0,\ \forall v \in S\}$。
 
-注意，虽然 $\mathbb{F}_2^n$ 上的标准点积不再正定（非零向量可以与自身正交），但它仍然是**非退化**双线性型：线性映射 $\Phi: \mathbb{F}_2^n \to S^*$（$x \mapsto (v \mapsto x \cdot v)$）的核恰为 $S^\perp$。由于单位矩阵 $I_n$ 满秩，$\mathbb{F}_2^n \to (\mathbb{F}_2^n)^*$ 是同构，再复合限制满射 $(\mathbb{F}_2^n)^* \twoheadrightarrow S^*$ 知 $\Phi$ 为满射。由秩-零度定理立即得到
+注意，虽然 $\mathbb{F}_2^n$ 上的标准点积是**非退化**双线性型 , 给出的 $x\mapsto \left<x,\cdot \right>$ 是 $\mathbb{F}_2^n$ 到对偶空间 $(\mathbb{F}_2^n)^*$ 的同构 ( 标准基打到其对偶基 ). 复合上将 $(\mathbb{F}_2^n)^*$ 中函数限制到 $S$ 上的映射, 就给出 $\mathbb{F}_2^n\to S^*$ 的满射, 且 $\ker$ 是 $S^{\perp}$ , 因此 $\dim S^{\perp}=n-\dim S$ , 从而 $\dim S\leqslant n-\dim S$ , 即 $d \le \lfloor n / 2 \rfloor$，因此 $|\mathcal{F}| \le 2^{\lfloor n/2 \rfloor}$。$\square$
 
-$$
-\dim_{\mathbb{F}_2} S + \dim_{\mathbb{F}_2} S^\perp = n.
-$$
-
-结合 $S \subseteq S^\perp$ 有 $d \le n - d$，即 $d \le \lfloor n / 2 \rfloor$，因此 $|\mathcal{F}| \le 2^{\lfloor n/2 \rfloor}$。$\square$
 
 ### 1.4 实数域上的定值交集：非一致 Fisher 不等式（HW4 习题 1）
 
@@ -166,9 +168,15 @@ $$
 
 其中 $\mathbf{1} = (1, \dots, 1)^{\mathsf T} \in \mathbb{R}^m$。下面证明 $G$ 可逆（从而 $m = \operatorname{rank}_{\mathbb{R}}(G) \le \operatorname{rank}_{\mathbb{R}}(M) \le n$），给出两种等价验证：
 
-**证法一（矩阵行列式引理，对应题目提示）**：若 $D$ 可逆，记 $D + u v^{\mathsf T} = D(I_m + D^{-1} u v^{\mathsf T})$；秩 $1$ 矩阵 $D^{-1} u v^{\mathsf T}$ 的非零特征值为 $v^{\mathsf T} D^{-1} u$（其余全为 $0$），故 $\det(D + u v^{\mathsf T}) = \det(D)(1 + v^{\mathsf T} D^{-1} u)$。
+**证法一（矩阵行列式引理，对应题目提示）**：
 
-若所有 $c_i > 0$，则 $D$ 可逆，直接代入得
+> **引理（矩阵行列式引理 / Matrix Determinant Lemma）**：设 $D$ 为可逆 $m \times m$ 矩阵，$u, v \in \mathbb{R}^m$ 为列向量，则
+> $$
+> \det(D + u v^{\mathsf T}) = \det(D)\bigl(1 + v^{\mathsf T} D^{-1} u\bigr).
+> $$
+> *证明*：提取 $D$ 得 $D + u v^{\mathsf T} = D\bigl(I_m + (D^{-1} u) v^{\mathsf T}\bigr)$。矩阵 $(D^{-1} u) v^{\mathsf T}$ 的秩至多为 $1$、迹为 $v^{\mathsf T} D^{-1} u$，故其特征值为 $v^{\mathsf T} D^{-1} u$（单重）与 $0$（$m - 1$ 重）；于是 $I_m + (D^{-1} u) v^{\mathsf T}$ 的特征值为 $1 + v^{\mathsf T} D^{-1} u$ 与 $m - 1$ 个 $1$，取行列式即得证。
+
+将其用到 $G = D + d\,\mathbf{1}\mathbf{1}^{\mathsf T}$（取 $u = d\mathbf{1},\ v = \mathbf{1}$）：若所有 $c_i > 0$，则 $D$ 可逆，直接代入得
 
 $$
 \det(G) = \left(\prod_{i=1}^m c_i\right)\left(1 + d \sum_{i=1}^m \frac{1}{c_i}\right) > 0.
@@ -239,7 +247,7 @@ $$
 
 *证明*：若 $\mathcal{E} = \varnothing$ 则平凡。任取一个区间 $A = (a_1, a_2, \dots, a_k) \in \mathcal{E}$（沿顺时针方向排列）。由于每个区间长度均为 $k$，除 $A$ 本身外，任何与 $A$ 相交的 $k$-区间要么起点落在 $\{a_2, \dots, a_k\}$ 中，要么终点落在 $\{a_1, \dots, a_{k-1}\}$ 中。
 
-对每个 $1 \le i \le k - 1$，记 $S_i$ 为以 $a_{i+1}$ 为起点的 $k$-区间，记 $T_i$ 为以 $a_i$ 为终点的 $k$-区间。它们构成 $k - 1$ 个配对 $\{S_i, T_i\}$，穷尽了所有与 $A$ 相交的其余 $k$-区间。因为 $T_i$ 止于 $a_i$、$S_i$ 始于紧邻其后的 $a_{i+1}$，两者合占 $2k \le n$ 个连续位置，故 **$S_i \cap T_i = \varnothing$**。从而每对 $\{S_i, T_i\}$ 中至多有一个属于 $\mathcal{E}$，加上 $A$ 本身立得
+对每个 $1 \le i \le k - 1$，记 $S_i$ 为以 $a_{i+1}$ 为起点的 $k$-区间，记 $T_i$ 为以 $a_i$ 为终点的 $k$-区间。它们构成 $k - 1$ 个配对 $\{S_i, T_i\}$，穷尽了所有与 $A$ 相交的其余 $k$-区间。因为 $T_i$ 止于 $a_i$、$S_i$ 始于紧邻其后的 $a_{i+1}$，两者合占 $2k \le n$ 个连续位置，因此 **$S_i \cap T_i = \varnothing$**。从而每对 $\{S_i, T_i\}$ 中至多有一个属于 $\mathcal{E}$，加上 $A$ 本身立得
 
 $$
 |\mathcal{E}| \le (k - 1) + 1 = k.
@@ -321,13 +329,9 @@ $$
 
 ### 3.1 多项式方法的一般框架与多线性多项式空间
 
-设 $S$ 是一个有限集合，我们要估计 $|S|$。如果给每个 $s \in S$ 配一个定义在集合 $X$ 上的实值多项式（函数）$P_s \in \mathbb{R}^X$，再任选测试点集 $T \subseteq X$，通过限制映射
+设 $S$ 是一个有限集合，我们要估计 $|S|$。如果给每个 $s \in S$ 配一个落在某个已知有限维函数空间 $V \subseteq \mathbb{R}^X$ 中的函数 $P_s \in V$，那么只要证明这 $|S|$ 个函数线性无关，立刻就有 $|S| \le \dim_{\mathbb{R}} V$。
 
-$$
-S \longrightarrow \operatorname{span}_{\mathbb{R}}\{P_s : s \in S\} \twoheadrightarrow \operatorname{span}_{\mathbb{R}}\{P_s|_T : s \in S\},
-$$
-
-记求值矩阵 $M := \bigl[P_s(t)\bigr]_{s \in S,\, t \in T}$。若所有 $P_s$ 落在某个已知维数的多项式子空间 $V \subseteq \mathbb{R}^X$ 中，且 $M$ 满行秩（说明 $\{P_s\}$ 线性无关），则立得
+怎么验证线性无关？任选一个测试点集 $T \subseteq X$，将函数限制到 $T$ 上，得到线性映射 $V \to \mathbb{R}^T$（每个 $P_s$ 映成求值矩阵 $M := \bigl[P_s(t)\bigr]_{s \in S,\, t \in T}$ 的第 $s$ 行）。若限制后的向量 $\{P_s|_T : s \in S\}$ 线性无关——即 $M$ 满行秩——则原本的 $\{P_s : s \in S\}$ 必线性无关，于是
 
 $$
 |S| = \operatorname{rank}_{\mathbb{R}}(M) \le \dim_{\mathbb{R}} V.
@@ -439,7 +443,7 @@ $$
 
 ### 4.2 Hoffman 界（Ratio Bound）
 
-对 $N$ 个顶点的 $d$-正则图 $G$（$d > 0$），设其邻接矩阵 $A$（实对称矩阵）的特征值按降序排为 $\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_N$。因为每行和均为 $d$，全 $1$ 向量 $\mathbf{1}$ 满足 $A\mathbf{1} = d\mathbf{1}$；又对任意向量 $v$，取绝对值最大的分量 $|v_i|$ 有 $|(Av)_i| \le d|v_i|$，故所有特征值满足 $|\lambda_j| \le d$，从而 $\lambda_1 = d$。同时 $\sum_{j=1}^N \lambda_j = \operatorname{tr}(A) = 0$，由 $d > 0$ 知最小特征值必满足 $\lambda_N < 0$。
+对 $N$ 个顶点的 $d$-正则图 $G$（$d > 0$），设其邻接矩阵 $A$（实对称矩阵）的特征值按降序排为 $\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_N$。因为每行和均为 $d$，全 $1$ 向量 $\mathbf{1}$ 满足 $A\mathbf{1} = d\mathbf{1}$；又对 $A$ 的任意特征向量 $v$（$Av = \lambda v$），取绝对值最大的分量 $|v_i|$ 有 $|\lambda|\,|v_i| = |(Av)_i| \le \sum_{y \sim i} |v_y| \le d|v_i|$，故所有特征值满足 $|\lambda| \le d$，从而 $\lambda_1 = d$。同时 $\sum_{j=1}^N \lambda_j = \operatorname{tr}(A) = 0$，由 $d > 0$ 知最小特征值必满足 $\lambda_N < 0$。
 
 **定理 4.2（Hoffman 界 / Ratio Bound）**：设 $G$ 是 $N$ 顶点的 $d$-正则图（$d > 0$），邻接矩阵 $A$ 的最大、最小特征值分别为 $\lambda_1 = d$ 与 $\lambda_N < 0$，则其独立数满足
 
@@ -489,29 +493,36 @@ $$
 
 要将 Hoffman 界套到 $K(n, k)$（$n \ge 2k$）上，只需知道它的全部特征值（特别是最小特征值）：
 
-**定理 4.3（Kneser 图的谱）**：当 $n \ge 2k$ 时，Kneser 图 $K(n, k)$ 的邻接矩阵 $A$ 的全部互异特征值为
+**定理 4.3（Kneser 图的谱）**：当 $n \ge 2k$ 时，$\mathbb{R}^{\binom{[n]}{k}}$ 具有正交直和分解 $\mathbb{R}^{\binom{[n]}{k}} = \bigoplus_{i=0}^{k} V_i$，其中 $\dim V_i = \binom{n}{i} - \binom{n}{i - 1}$（约定 $\binom{n}{-1} = 0$），且 Kneser 图 $K(n, k)$ 的邻接矩阵 $A$ 在每个子空间 $V_i$ 上作用为标量乘法：
 
 $$
-\lambda^{(i)} = (-1)^i \binom{n - k - i}{k - i}, \qquad 0 \le i \le k,
+\lambda^{(i)} = (-1)^i \binom{n - k - i}{k - i}, \qquad 0 \le i \le k.
 $$
 
-其中 $\lambda^{(i)}$ 的重数为 $\binom{n}{i} - \binom{n}{i - 1}$（约定 $\binom{n}{-1} = 0$）。
+（特别地，当 $n > 2k$ 时这 $k + 1$ 个特征值绝对值严格递减、两两互异，各自重数即 $\dim V_i$；当 $n = 2k$ 时 $\lambda^{(i)} = (-1)^i$，合并后只有 $\pm 1$ 两个特征值，重数各为 $\frac{1}{2}\binom{2k}{k}$。）
 
-完整的谱计算属于 Johnson 结合方案（association scheme）的标准内容，此处作为清晰黑盒调用，但我们可以用几行话看清**重数公式与 $\lambda^{(1)}$ 的来历**：
+事实上，**完全不需要把谱公式当作黑盒**——只用 $i$-星的示性向量和容斥原理，几行就能直接算出全部特征值！
 
-**特征空间滤链与重数来历**：对每个 $0 \le i \le k$，考虑 $\binom{n}{i} \times \binom{n}{k}$ 的包含矩阵 $W_{i, k}$（$(I, K)$-元为 $1$ 当且仅当 $I \subseteq K$），记 $U_i := \operatorname{col}(W_{i, k}^{\mathsf T}) \subseteq \mathbb{R}^{\binom{[n]}{k}}$。由包含关系的传递计数有 $W_{i-1, i} W_{i, k} = (k - i + 1) W_{i-1, k}$，故得到一串 $A$-不变嵌套子空间
+对每个 $0 \le i \le k$ 和 $I \in \binom{[n]}{i}$，令 $v_I \in \mathbb{R}^{\binom{[n]}{k}}$ 为 $i$-星 $\mathrm{Star}_I = \bigl\{K \in \binom{[n]}{k} : I \subseteq K\bigr\}$ 的示性向量，记 $U_i := \operatorname{span}_{\mathbb{R}}\bigl\{v_I : I \in \binom{[n]}{i}\bigr\}$。
 
-$$
-\mathbb{R}\mathbf{1} = U_0 \subset U_1 \subset \cdots \subset U_k = \mathbb{R}^{\binom{[n]}{k}}.
-$$
+1. **嵌套滤链**：对任意 $I' \in \binom{[n]}{i - 1}$，每个含 $I'$ 的 $k$-子集 $K$ 恰包含 $k - i + 1$ 个含 $I'$ 的 $i$-子集 $I$，故 $(k - i + 1) v_{I'} = \sum_{I \supset I'} v_I \in U_i$。又 $U_0 = \mathbb{R}\mathbf{1}$、$U_k = \mathbb{R}^{\binom{[n]}{k}}$（$k$-星示性向量即标准基），得到嵌套子空间链
+   $$
+   \mathbb{R}\mathbf{1} = U_0 \subset U_1 \subset \cdots \subset U_k = \mathbb{R}^{\binom{[n]}{k}}.
+   $$
+2. **$A$ 在各层上的作用与特征值**：对任意 $I \in \binom{[n]}{i}$ 和 $K \in \binom{[n]}{k}$，$(A v_I)(K)$ 计数与 $K$ 不交且包含 $I$ 的 $k$-子集个数——若 $K \cap I \ne \varnothing$ 则为 $0$，若 $K \cap I = \varnothing$ 则需从 $[n] \setminus (K \cup I)$ 中补选 $k - i$ 个元素，恰有 $\binom{n - k - i}{k - i}$ 个。再对条件 $K \cap I = \varnothing$ 做容斥展开：
+   $$
+   (A v_I)(K) = \binom{n - k - i}{k - i}\,\mathbf{1}_{K \cap I = \varnothing} = \binom{n - k - i}{k - i}\sum_{J \subseteq I} (-1)^{|J|} v_J(K).
+   $$
+   上式右端除 $J = I$ 这一项外，其余所有 $J \subsetneq I$ 都落在 $U_{i - 1}$ 中，因此
+   $$
+   A v_I \equiv (-1)^i \binom{n - k - i}{k - i}\, v_I \pmod{U_{i - 1}}.
+   $$
+   这立即表明每个 $U_i$ 都是 $A$-不变子空间；进而令正交层 $V_i := U_i \cap U_{i - 1}^\perp$（$V_0 := U_0$），因 $A$ 对称且 $A(U_{i - 1}) \subseteq U_{i - 1}$，有 $A(V_i) \subseteq V_i$，从而对任意 $v \in V_i$，上面同余式里落在 $U_{i - 1}$ 的余项必同时在 $V_i \subseteq U_{i - 1}^\perp$ 中而为零，即
+   $$
+   A v = (-1)^i \binom{n - k - i}{k - i}\, v \qquad (\forall\, v \in V_i).
+   $$
 
-当 $n \ge 2k$ 时每个 $W_{i, k}$ 行满秩，即 $\dim U_i = \binom{n}{i}$，因此正交层 $V_i := U_i \cap U_{i-1}^\perp$ 的维数恰为 $\binom{n}{i} - \binom{n}{i - 1}$——它们正是 $A$ 对应 $\lambda^{(i)}$ 的特征空间。
-
-**直接验算最小特征值 $\lambda^{(1)} = -\binom{n - k - 1}{k - 1}$**：取星形族 $\mathrm{Star}_1$ 的去均值向量 $f_1(K) := \mathbf{1}_{1 \in K} - \frac{k}{n} \in V_1$。对任意 $K \in \binom{[n]}{k}$：
-- 若 $1 \in K$，所有与 $K$ 不交的 $K'$ 都不含 $1$，故 $(Af_1)(K) = \binom{n - k}{k}\bigl(-\frac{k}{n}\bigr) = -\binom{n - k - 1}{k - 1}\bigl(1 - \frac{k}{n}\bigr) = -\binom{n - k - 1}{k - 1} f_1(K)$；
-- 若 $1 \notin K$，与 $K$ 不交的 $K'$ 中恰有 $\binom{n - k - 1}{k - 1}$ 个含 $1$、$\binom{n - k - 1}{k}$ 个不含 $1$，故 $(Af_1)(K) = \binom{n - k - 1}{k - 1} - \frac{k}{n}\binom{n - k}{k} = \frac{k}{n}\binom{n - k - 1}{k - 1} = -\binom{n - k - 1}{k - 1} f_1(K)$。
-
-因此 $-\binom{n - k - 1}{k - 1}$ 确是特征值（顺带印证了 Hoffman 界（定理 4.2）的等号条件：星形族的去均值示性向量正落在 $\lambda^{(1)}$ 的特征空间中）。
+由于 $\mathbb{R}^{\binom{[n]}{k}} = V_0 \oplus V_1 \oplus \cdots \oplus V_k$，$A$ 的全部特征值必取自 $\bigl\{(-1)^i \binom{n - k - i}{k - i} : 0 \le i \le k\bigr\}$！（至于各特征空间的重数 $\dim V_i = \binom{n}{i} - \binom{n}{i - 1}$，只需再验证当 $n \ge 2k$ 时诸 $v_I$（$|I| = i$）线性无关、即 $\dim U_i = \binom{n}{i}$；而推导 EKR 上界甚至连重数都不需要——只要知道 $f_1 := v_{\{1\}} - \frac{k}{n}\mathbf{1} \in V_1 \setminus \{0\}$，立知 $\lambda^{(1)} = -\binom{n - k - 1}{k - 1}$ 确为特征值，顺带印证了 Hoffman 界（定理 4.2）的等号条件！）
 
 **用谱方法推导 EKR 界（$n \ge 2k$）**：先检查哪个 $\lambda^{(i)}$ 最大、哪个最小。对任意 $0 \le i < k$，因为 $n \ge 2k$ 蕴含 $n - k - i \ge k - i > 0$，相邻绝对值之比满足
 
