@@ -3,7 +3,6 @@ title: notes-on-extremal-set-theory-2
 date: 2027-01-01
 category: miscellaneous/inbox/unclassified
 ---
-
 # 极值集合论（二）：移位压缩、下影与 Kruskal–Katona 定理
 
 > **预设读者基础**：了解基本组合计数与数学归纳法，熟悉第一篇中的相交族、星形族 $\mathrm{Star}_i$、Erdős–Ko–Rado 定理陈述以及 Kneser 图 $K(n, k)$ 的定义（即使未读第一篇，只需记住 EKR 与 Kneser 图的定义即可独立阅读本篇）。
@@ -131,20 +130,17 @@ $$
 
 **情形 2：$i \in T$ 且 $j \in T$。** 此时 $S_{ij}(\mathcal{F}) = \mathrm{Star}_T$ 中每个集合都同时包含 $i$ 和 $j$。而移位操作只要执行替换就会删掉 $j$，绝不可能把原本不同时含 $i, j$ 的集合变成同时含 $i, j$；其余元素 $T \setminus \{i, j\}$ 也不受 $S_{ij}$ 影响。故每个 $A \in \mathcal{F}$ 本来就包含 $T$，由大小相等得 $\mathcal{F} = \mathrm{Star}_T$。
 
-**情形 3：$i \in T$ 且 $j \notin T$（核心情形）。** 记 $T_0 := T \setminus \{i\}$（大小为 $t - 1$）与余集 $X := [n] \setminus (T_0 \cup \{i, j\})$（大小为 $n - t - 1$）。由于 $S_{ij}(\mathcal{F}) = \mathrm{Star}_T$ 中每个集合都含 $T_0$ 且含 $i$，原族 $\mathcal{F}$ 中每个集合必含 $T_0$ 且与 $\{i, j\}$ 相交。于是按 $A \cap \{i, j\}$ 将 $\mathcal{F}$ 拆成三部分：
+**情形 3：$i \in T$ 且 $j \notin T$（核心情形）。** 记 $T_0 := T \setminus \{i\}$（大小为 $t - 1$）与余集 $X := [n] \setminus (T_0 \cup \{i, j\})$（大小为 $n - t - 1$）。由于 $S_{ij}(\mathcal{F}) = \mathrm{Star}_T$ 中每个集合都含 $T_0$ 且含 $i$，原族 $\mathcal{F}$ 中每个集合必含 $T_0$，且对 $\{i, j\}$ 只能出现三种情况：**同时含 $i, j$**、**只含 $i$ 不含 $j$**、**只含 $j$ 不含 $i$**。
 
-$$
-\begin{aligned}
-\mathcal{F} ={}& \bigl\{T_0 \cup \{i, j\} \cup A : A \in \mathcal{A}_{ij} \subseteq \tbinom{X}{k - t - 1}\bigr\} \\
-&\sqcup \bigl\{T_0 \cup \{i\} \cup A : A \in \mathcal{G} \subseteq \tbinom{X}{k - t}\bigr\}
-\sqcup \bigl\{T_0 \cup \{j\} \cup A : A \in \mathcal{H} \subseteq \tbinom{X}{k - t}\bigr\}.
-\end{aligned}
-$$
+按这三种情况将 $\mathcal{F}$ 分类，把每个集合去掉 $T_0$ 以及所含的 $i, j$ 后留在余集 $X$ 中的部分分别记作：
+- $\mathcal{A}_{ij} := \{A \cap X : A \in \mathcal{F},\ i, j \in A\} \subseteq \binom{X}{k - t - 1}$（同时含 $i, j$）；
+- $\mathcal{A}_i := \{A \cap X : A \in \mathcal{F},\ i \in A,\ j \notin A\} \subseteq \binom{X}{k - t}$（只含 $i$）；
+- $\mathcal{A}_j := \{A \cap X : A \in \mathcal{F},\ i \notin A,\ j \in A\} \subseteq \binom{X}{k - t}$（只含 $j$）。
 
-下面在 Kneser 图 $K(X, k - t)$ 中观察顶点子集 $\mathcal{G}$ 与 $\mathcal{H}$：
-1. **$\mathcal{G} \cap \mathcal{H} = \varnothing$**：反设存在 $A \in \mathcal{G} \cap \mathcal{H}$，则 $U := T_0 \cup \{i\} \cup A$ 与 $V := T_0 \cup \{j\} \cup A$ 同时属于 $\mathcal{F}$。因 $(V \setminus \{j\}) \cup \{i\} = U \in \mathcal{F}$，$V$ 移位受阻而留在 $S_{ij}(\mathcal{F}) = \mathrm{Star}_T$ 中，与 $i \notin V$ 矛盾。
-2. **$\mathcal{G} \sqcup \mathcal{H} = \binom{X}{k - t}$**：由于 $|\mathcal{A}_{ij}| \le \binom{n - t - 1}{k - t - 1}$ 且 $|\mathcal{G}| + |\mathcal{H}| \le \binom{n - t - 1}{k - t}$，两者之和恰好等于 $|\mathcal{F}| = |\mathrm{Star}_T| = \binom{n - t}{k - t}$，故两处上界均取等号，即 $\mathcal{A}_{ij} = \binom{X}{k - t - 1}$ 且 $\mathcal{G} \sqcup \mathcal{H} = \binom{X}{k - t}$。
-3. **$\mathcal{G}$ 与 $\mathcal{H}$ 之间在 $K(X, k - t)$ 中无边**：对任意 $A \in \mathcal{G},\ B \in \mathcal{H}$，由 $\mathcal{F}$ 的 $t$-相交性有
+显然 $|\mathcal{F}| = |\mathcal{A}_{ij}| + |\mathcal{A}_i| + |\mathcal{A}_j|$。下面在 Kneser 图 $K(X, k - t)$ 中观察顶点子集 $\mathcal{A}_i$ 与 $\mathcal{A}_j$：
+1. **$\mathcal{A}_i \cap \mathcal{A}_j = \varnothing$**：反设存在 $A \in \mathcal{A}_i \cap \mathcal{A}_j$，则 $U := T_0 \cup \{i\} \cup A$ 与 $V := T_0 \cup \{j\} \cup A$ 同时属于 $\mathcal{F}$。因 $(V \setminus \{j\}) \cup \{i\} = U \in \mathcal{F}$，$V$ 移位受阻而留在 $S_{ij}(\mathcal{F}) = \mathrm{Star}_T$ 中，与 $i \notin V$ 矛盾。
+2. **$\mathcal{A}_i \sqcup \mathcal{A}_j = \binom{X}{k - t}$**：由于 $|\mathcal{A}_{ij}| \le \binom{n - t - 1}{k - t - 1}$ 且 $|\mathcal{A}_i| + |\mathcal{A}_j| \le \binom{n - t - 1}{k - t}$，两者之和恰好等于 $|\mathcal{F}| = |\mathrm{Star}_T| = \binom{n - t}{k - t}$，故两处上界均取等号，即 $\mathcal{A}_{ij} = \binom{X}{k - t - 1}$ 且 $\mathcal{A}_i \sqcup \mathcal{A}_j = \binom{X}{k - t}$。
+3. **$\mathcal{A}_i$ 与 $\mathcal{A}_j$ 之间在 $K(X, k - t)$ 中无边**：对任意 $A \in \mathcal{A}_i,\ B \in \mathcal{A}_j$，由 $\mathcal{F}$ 的 $t$-相交性有
    $$
    t \le |(T_0 \cup \{i\} \cup A) \cap (T_0 \cup \{j\} \cup B)| = (t - 1) + |A \cap B| \implies A \cap B \ne \varnothing.
    $$
@@ -155,7 +151,7 @@ $$
 (n - t - 1) - 2(k - t) = (n - 2k) + (t - 1) \ge 1 > 0.
 $$
 
-由引理 1.4，图 $K(X, k - t)$ 连通。既然 $(\mathcal{G}, \mathcal{H})$ 将连通图的顶点划分为两块且块间无边，必有其一为空：若 $\mathcal{H} = \varnothing$，则 $\mathcal{F} = \mathrm{Star}_{T_0 \cup \{i\}} = \mathrm{Star}_T$；若 $\mathcal{G} = \varnothing$，则 $\mathcal{F} = \mathrm{Star}_{T_0 \cup \{j\}}$。无论哪种情形，$\mathcal{F}$ 都是 $t$-星。$\square$
+由引理 1.4，图 $K(X, k - t)$ 连通。既然 $(\mathcal{A}_i, \mathcal{A}_j)$ 将连通图的顶点划分为两块且块间无边，必有其一为空：若 $\mathcal{A}_j = \varnothing$，则 $\mathcal{F} = \mathrm{Star}_{T_0 \cup \{i\}} = \mathrm{Star}_T$；若 $\mathcal{A}_i = \varnothing$，则 $\mathcal{F} = \mathrm{Star}_{T_0 \cup \{j\}}$。无论哪种情形，$\mathcal{F}$ 都是 $t$-星。$\square$
 
 ---
 
@@ -169,19 +165,19 @@ $$
 
 **定义 2.1（$2^{[n]}$ 上的三种全序）**：对 $A, B \subseteq [n]$，约定 $\max \varnothing := -\infty$，$\min \varnothing := +\infty$：
 - **余字典序（colexicographic order，colex）**：$A \le_{\mathrm{colex}} B \iff \max(A \setminus B) \le \max(B \setminus A)$（谁的**最大差异元素**更小，谁排在前面）；
-- **反字典序（reverse lexicographic order，记作 lex$'$）**：$A \le_{\mathrm{lex}'} B \iff \min(A \setminus B) \le \min(B \setminus A)$（谁的**最小差异元素**更小，谁排在前面）；
+- **反字典序（reverse lexicographic order，记作 lex'）**：$A \le_{\mathrm{lex}'} B \iff \min(A \setminus B) \le \min(B \setminus A)$（谁的**最小差异元素**更小，谁排在前面）；
 - **字典序（lexicographic order，lex）**：将每个子集 $A = \{a_1 < \cdots < a_r\}$ 写成递增序列 $a_1 a_2 \cdots a_r$ 按字典序比较——即 $A \le_{\mathrm{lex}} B$ 当且仅当 **$A$ 是 $B$ 的前缀**（$A \subseteq B$ 且 $\max A < \min(B \setminus A)$），或在第一个不同位置上有 $a_t < b_t$（等价地，要么 $A$ 是 $B$ 的前缀，要么 $B$ 不是 $A$ 的前缀且 $A \le_{\mathrm{lex}'} B$）。
 
 **命题 2.2**：$\le_{\mathrm{colex}}$、$\le_{\mathrm{lex}'}$、$\le_{\mathrm{lex}}$ 都是 $2^{[n]}$ 上的全序。
 
 *证明*：分别构造到已知全序集的保序单射即可：
 - **colex**：$A \mapsto \sum_{i \in A} 2^i \in (\mathbb{N}, \le)$（比较二进制最高不同位，正是 $\max(A \triangle B)$）；
-- **lex$'$**：$A \mapsto \sum_{i \in A} (-2^{-i}) \in (\mathbb{R}, \le)$（比较二进制最低不同位，谁含更小的元素谁多扣一个更大的 $2^{-i}$，排在更前面）；
+- **lex'**：$A \mapsto \sum_{i \in A} (-2^{-i}) \in (\mathbb{R}, \le)$（比较二进制最低不同位，谁含更小的元素谁多扣一个更大的 $2^{-i}$，排在更前面）；
 - **lex**：将 $A = \{a_1 < \cdots < a_r\}$ 映到元组 $(a_1, \dots, a_r, 0, \dots, 0) \in (\mathbb{N}^n, \le_{\mathrm{lex}})$（前段全同则短者在前，即 $A$ 是 $B$ 的前缀；否则比第一个不同坐标，恰好等价于 $\min(A \setminus B) < \min(B \setminus A)$）。$\square$
 
 **例 2.3**：在 $2^{[4]}$ 上（将 $\{1, 2\}$ 简记为 $12$，标出 $\binom{[4]}{2}$ 层感受相对次序）：
 - **colex**：$\varnothing < 1 < 2 < \mathbf{12} < 3 < \mathbf{13} < \mathbf{23} < 123 < 4 < \mathbf{14} < \mathbf{24} < 124 < \mathbf{34} < 134 < 234 < 1234$（先排完 $[3]$ 的子集，再引入 $4$）；
-- **lex$'$**：$1234 < 123 < 124 < \mathbf{12} < 134 < \mathbf{13} < \mathbf{14} < 1 < 234 < \mathbf{23} < \mathbf{24} < 2 < \mathbf{34} < 3 < 4 < \varnothing$；
+- **lex'**：$1234 < 123 < 124 < \mathbf{12} < 134 < \mathbf{13} < \mathbf{14} < 1 < 234 < \mathbf{23} < \mathbf{24} < 2 < \mathbf{34} < 3 < 4 < \varnothing$；
 - **lex**：$\varnothing < 1 < \mathbf{12} < 123 < 1234 < 124 < \mathbf{13} < 134 < \mathbf{14} < 2 < \mathbf{23} < 234 < \mathbf{24} < 3 < \mathbf{34} < 4$。
 
 注意，限制在**单独一层 $\binom{[n]}{k}$** 上时，任意不同集合互不包含，因此 $\le_{\mathrm{lex}'}$ 与 $\le_{\mathrm{lex}}$ 完全重合。此外，同层上还有两个后文证明 Hilton 定理时极其关键的序同构：
@@ -560,11 +556,13 @@ $$
 
 **第二步（按最大指标 $i$ 切分 $\mathcal{F}$）**：对每个 $A \in \mathcal{F}$，取使 $|A \cap [2i + 1]| \ge i + 1$ 成立的**最大**下标 $i \in \{0, \dots, k - 1\}$，据此将 $\mathcal{F}$ 划分为不交并 $\mathcal{F} = \bigsqcup_{i=0}^{k-1} \mathcal{F}^{(i)}$。
 
-注意对每个 $A \in \mathcal{F}^{(i)}$ 必有精确等式 **$|A \cap [2i + 1]| = i + 1$**（若 $i = k - 1$ 则 $|A \cap [2k - 1]| \le |A| = k = i + 1$；若 $i < k - 1$，由 $i$ 的极大性有 $i + 1 \le |A \cap [2i + 1]| \le |A \cap [2i + 3]| \le i + 1$）。于是将 $\mathcal{F}^{(i)}$ 按后缀 $T := A \cap [2i + 2, n]$ 进一步不交分组：
+注意对每个 $A \in \mathcal{F}^{(i)}$ 必有精确等式 **$|A \cap [2i + 1]| = i + 1$**（若 $i = k - 1$ 则 $|A \cap [2k - 1]| \le |A| = k = i + 1$；若 $i < k - 1$，由 $i$ 的极大性有 $i + 1 \le |A \cap [2i + 1]| \le |A \cap [2i + 3]| \le i + 1$）。按集合在 $[2i + 2, n]$ 上的后缀 $T$ 给 $\mathcal{F}^{(i)}$ 分组：对每个后缀 $T \subseteq [2i + 2, n]$，定义对应的前缀族
 
 $$
-\mathcal{F}^{(i)} = \bigsqcup_{T} \bigl(\mathcal{G}^{(i, T)} \boxtimes \{T\}\bigr), \qquad \mathcal{G}^{(i, T)} \subseteq \binom{[2i + 1]}{i + 1}.
+\mathcal{G}^{(i, T)} := \bigl\{A \cap [2i + 1] : A \in \mathcal{F}^{(i)},\ A \cap [2i + 2, n] = T\bigr\} \subseteq \binom{[2i + 1]}{i + 1},
 $$
+
+于是 $\mathcal{F}^{(i)} = \bigsqcup_{T} \bigl(\mathcal{G}^{(i, T)} \boxtimes \{T\}\bigr)$。
 
 在底集 $[2i + 1]$ 上，$\binom{2i + 1}{i} = \binom{2i + 1}{i + 1}$，由 Sperner 下影密度引理（引理 4.2）立得 $|\partial\mathcal{G}^{(i, T)}| \ge |\mathcal{G}^{(i, T)}|$。
 
